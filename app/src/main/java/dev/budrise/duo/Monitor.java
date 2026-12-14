@@ -45,7 +45,7 @@ public class Monitor extends Service {
    if(!connected&&!BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action))return;
    String current=states.get(a); if((connected?"Connected":"Disconnected").equals(current))return;
    
-   states.put(a,connected?"Connected":"Disconnected"); if(!connected){batteries.remove(a);if(probe!=null)probe.cancel(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(this,a,"earbuds")&&!batteries.containsKey(a))probe.read(d,a);},1200); }
+   states.put(a,connected?"Connected":"Disconnected"); if(!connected){batteries.remove(a);if(probe!=null)probe.cancel(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds")&&!batteries.containsKey(a))probe.read(d,a);},1200); }
    if((connected||Prefs.p(c).getBoolean("disconnect",true))&&Prefs.p(c).getBoolean("popup_"+a,true))enqueue(new Event(k,n,a,connected,false,false));
   }
  };
