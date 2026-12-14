@@ -139,7 +139,7 @@ class AuraActivity: ComponentActivity() {
         Section("About"){
          Setting("GitHub repository","Source code"){open("https://github.com/beingshahariar/Budrise-Duo/tree/pairaura")}
          Setting("Check for updates","GitHub releases"){open("https://github.com/beingshahariar/Budrise-Duo/releases")}
-         Text("App version · 1.0.3",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
+         Text("App version · 1.0.4",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
         }
        }
       }
