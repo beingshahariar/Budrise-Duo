@@ -15,9 +15,9 @@ import androidx.core.view.WindowInsetsCompat;
 import java.util.*;
 
 public class MainActivity extends AppCompatActivity {
- private LinearLayout page; private int tab=0;
+ private LinearLayout page; private int tab=0; private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper()); private final Runnable refresh= new Runnable(){public void run(){if(tab==0)render();handler.postDelayed(this,4000);}};
  @Override public void onCreate(Bundle b){super.onCreate(b);render();}
- @Override public void onResume(){super.onResume();render();}
+ @Override public void onResume(){super.onResume();render();handler.postDelayed(refresh,4000);} @Override public void onPause(){handler.removeCallbacks(refresh);super.onPause();}
  private void render(){
   LinearLayout root=Ui.col(this);root.setBackgroundColor(Ui.bg(this));
   ViewCompat.setOnApplyWindowInsetsListener(root,(v,i)->{androidx.core.graphics.Insets x=i.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());v.setPadding(x.left,x.top,x.right,x.bottom);return i;});
@@ -44,9 +44,10 @@ public class MainActivity extends AppCompatActivity {
  private void toggle(LinearLayout c,String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(Ui.ink(this));s.setMinHeight(Ui.dp(this,48));s.setChecked(Prefs.p(this).getBoolean(key,def));s.setOnCheckedChangeListener((v,b)->Prefs.p(this).edit().putBoolean(key,b).apply());c.addView(s);}
  private void popups(){LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Connection popups",20,true));toggle(c,"Disconnect alerts","disconnect",true);toggle(c,"Animations","motion",true);Ui.gap(c,8);c.addView(Ui.action(this,"Auto-dismiss · "+Prefs.p(this).getInt("duration",5)+"s",()->{int[] times={3,5,10,15,0};new AlertDialog.Builder(this).setTitle("Auto-dismiss").setItems(new String[]{"3 seconds","5 seconds","10 seconds","15 seconds","Manual"},(d,i)->{Prefs.p(this).edit().putInt("duration",times[i]).apply();render();}).show();}));Ui.gap(c,12);c.addView(Ui.action(this,"Preview earbuds",()->preview("earbuds")));Ui.gap(c,8);c.addView(Ui.action(this,"Preview smartwatch",()->preview("watch")));add(c);}
  private void settings(){
-  LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Appearance",21,true));Ui.gap(c,8);c.addView(Ui.action(this,"Theme · "+Prefs.p(this).getString("theme","System"),()->{String[] modes={"System","Light","Dark","AMOLED"};new AlertDialog.Builder(this).setTitle("Appearance").setItems(modes,(d,i)->{Prefs.p(this).edit().putString("theme",modes[i]).apply();render();}).show();}));add(c);
+  LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Appearance",21,true));Ui.gap(c,8);c.addView(Ui.action(this,"Theme · "+Prefs.p(this).getString("theme","System"),()->{String[] modes={"System","Light","Dark","AMOLED"};new AlertDialog.Builder(this).setTitle("Appearance").setItems(modes,(d,i)->{Prefs.p(this).edit().putString("theme",modes[i]).apply();render();}).show();}));toggle(c,"Wallpaper dynamic colors","dynamic",false);add(c);
   LinearLayout s=Ui.card(this);s.addView(Ui.text(this,"System integration",21,true));Ui.gap(s,10);s.addView(Ui.action(this,Prefs.allowed(this)?"Nearby devices · Granted":"Grant nearby devices",this::permission));Ui.gap(s,8);s.addView(Ui.action(this,Settings.canDrawOverlays(this)?"Overlay · Granted":"Grant overlay permission",this::overlay));Ui.gap(s,8);s.addView(Ui.action(this,"Notification permission",()->requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},6)));toggle(s,"Start after reboot","boot",true);add(s);
-  LinearLayout a=Ui.card(this);a.addView(Ui.text(this,"Budrise Duo · 1.0.0",20,true));Ui.gap(a,10);a.addView(Ui.action(this,"GitHub releases",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/beingshahariar/Budrise-Duo/releases")))));add(a);
+  LinearLayout a=Ui.card(this);a.addView(Ui.text(this,"Budrise Duo · 1.0.0",20,true));Ui.gap(a,8);a.addView(Ui.action(this,"Import original device artwork",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,21);}));Ui.gap(a,10);a.addView(Ui.action(this,"GitHub releases",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/beingshahariar/Budrise-Duo/releases")))));add(a);
  }
+ @Override protected void onActivityResult(int r,int c,Intent data){super.onActivityResult(r,c,data);if(r==21&&c==RESULT_OK&&data!=null&&data.getData()!=null){try(java.io.InputStream in=getContentResolver().openInputStream(data.getData())){Artwork.importApk(this,in);Toast.makeText(this,"Original artwork verified and imported",Toast.LENGTH_LONG).show();}catch(Exception e){Toast.makeText(this,"Select the original Budrise Duo APK (artwork must match)",Toast.LENGTH_LONG).show();}render();}}
  @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);render();}
 }
