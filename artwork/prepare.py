@@ -1,4 +1,4 @@
-from PIL import Image
+from PIL import Image, ImageFilter
 from collections import deque
 from pathlib import Path
 
@@ -34,7 +34,13 @@ def cutout(src, dst):
     size=max(im.size)
     canvas=Image.new("RGBA",(size+16,size+16),(0,0,0,0))
     canvas.alpha_composite(im,((canvas.width-im.width)//2,(canvas.height-im.height)//2))
-    canvas.save(dst)
+    # Resample the existing cutout with Lanczos and lightly refine edges.
+    # Do not invent new product details or change colors.
+    canvas=canvas.resize((640,640),Image.Resampling.LANCZOS)
+    alpha=canvas.getchannel("A")
+    refined=canvas.convert("RGB").filter(ImageFilter.UnsharpMask(radius=0.7,percent=45,threshold=4))
+    refined.putalpha(alpha)
+    refined.save(dst)
     assert Image.open(dst).mode=="RGBA"
 
 dest=Path("app/src/main/assets");dest.mkdir(parents=True,exist_ok=True)

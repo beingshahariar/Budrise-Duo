@@ -10,7 +10,7 @@ final class Artwork {
   try(InputStream in=c.getAssets().open(kind+".png")){return BitmapFactory.decodeStream(in);}catch(IOException ignored){return null;}
  }
  static void save(Context c,String address,Uri uri)throws IOException{
-  Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(decoder,info,src)->{int w=info.getSize().getWidth(),h=info.getSize().getHeight();float scale=Math.min(1f,900f/Math.max(w,h));decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
+  Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.getContentResolver(),uri),(decoder,info,src)->{int w=info.getSize().getWidth(),h=info.getSize().getHeight();float scale=Math.min(1f,1200f/Math.max(w,h));decoder.setTargetSize(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)));decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});
   try(OutputStream out=c.openFileOutput(custom(address),Context.MODE_PRIVATE)){if(!b.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Image save failed");}
  }
 }

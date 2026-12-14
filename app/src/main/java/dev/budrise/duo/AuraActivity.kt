@@ -104,7 +104,7 @@ class AuraActivity: ComponentActivity() {
       Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(listOf("PairAura","Popups","Settings")[page],style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));if(page==0)IconButton(onClick={tab=2}){Icon(Icons.Filled.Settings,"Settings")}}
       when(page){
        0->{
-        Card(colors=CardDefaults.cardColors(containerColor=scheme.secondaryContainer),shape=RoundedCornerShape(26.dp)){
+        Card(modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=if(!dynamic&&dark)Color(0xFF203A35) else scheme.secondaryContainer),shape=RoundedCornerShape(26.dp)){
          Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(if(Monitor.running)"Device listener active" else "Device listener paused",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Text(if(Monitor.running)"Ready for your selected devices" else "Enable to receive connection cards",style=MaterialTheme.typography.bodySmall)};Switch(checked=Monitor.running,onCheckedChange={listener(it)})}
         }
         if(!Prefs.allowed(this@AuraActivity)||!Settings.canDrawOverlays(this@AuraActivity)){Section("Complete setup"){Setting("Nearby devices",if(Prefs.allowed(this@AuraActivity))"Granted" else "Permission needed"){permission.launch(Manifest.permission.BLUETOOTH_CONNECT)};Setting("Display over other apps",if(Settings.canDrawOverlays(this@AuraActivity))"Granted" else "Permission needed"){overlayPermission()}}}
@@ -122,12 +122,13 @@ class AuraActivity: ComponentActivity() {
        }
        else->{
         Section("Appearance"){
-         Choice("Theme",mode?:"System",listOf("System","Light","Dark","AMOLED")){update("theme",it)}
-         Toggle("Wallpaper colors","Material You",dynamic){update("dynamic",it)}
+         Choice("Appearance mode",mode?:"System",listOf("System","Light","Dark","AMOLED")){update("theme",it)}
+         Toggle("Theme & dynamic colors","Material You",dynamic){update("dynamic",it)}
          Choice("Corner radius",prefs.getInt("radius",32).toString(),listOf("20","26","32","40")){update("radius",it.toInt())}
          Toggle("Animations","Screen and popup motion",prefs.getBoolean("motion",true)){update("motion",it)}
         }
         PopupOptions(changes)
+        Section("Preview"){Setting("Preview popup","Connected and disconnected"){tab=1}}
         Section("System integration"){
          Setting("Nearby devices",if(Prefs.allowed(this@AuraActivity))"Granted" else "Not granted"){permission.launch(Manifest.permission.BLUETOOTH_CONNECT)}
          Setting("Display over other apps",if(Settings.canDrawOverlays(this@AuraActivity))"Granted" else "Not granted"){overlayPermission()}
@@ -138,7 +139,7 @@ class AuraActivity: ComponentActivity() {
         Section("About"){
          Setting("GitHub repository","Source code"){open("https://github.com/beingshahariar/Budrise-Duo/tree/pairaura")}
          Setting("Check for updates","GitHub releases"){open("https://github.com/beingshahariar/Budrise-Duo/releases")}
-         Text("PairAura 1.0.1 · Android 16+",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
+         Text("App version · 1.0.2",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
         }
        }
       }
@@ -152,8 +153,8 @@ class AuraActivity: ComponentActivity() {
      Text("Choose device type",style=MaterialTheme.typography.labelLarge)
      listOf("earbuds" to "Earbuds","watch" to "Smartwatch","other" to "Other").forEach{(key,label)->Row(Modifier.fillMaxWidth().clickable{update(Prefs.key(d.address),key);editing=null},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=current.kind==key,onClick={update(Prefs.key(d.address),key);editing=null});Text(label)}}
      if(current.kind!=null){Toggle("Popups enabled","Only for this device",prefs.getBoolean("popup_"+d.address,true)){update("popup_"+d.address,it)}
-      Setting("Edit device picture","Choose PNG or photo"){imageAddress=d.address;pickImage.launch(arrayOf("image/*"));editing=null}
-      Setting("Reset device picture","Use included artwork"){deleteFile(Artwork.custom(d.address));refresh++;editing=null}
+      Setting("Change device picture","Choose PNG, JPG or WebP"){imageAddress=d.address;pickImage.launch(arrayOf("image/*"));editing=null}
+      Setting("Reset device picture","Restore default artwork"){deleteFile(Artwork.custom(d.address));refresh++;editing=null}
       Setting("Remove device","Stop monitoring this device"){prefs.edit().remove(Prefs.key(d.address)).remove("popup_"+d.address).apply();Monitor.states.remove(d.address);Monitor.batteries.remove(d.address);refresh++;editing=null}
      }
     }},confirmButton={TextButton(onClick={editing=null}){Text("Done")}})
@@ -165,7 +166,7 @@ class AuraActivity: ComponentActivity() {
    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
     val bitmap=remember(d.address,d.kind,revision){Artwork.bitmap(this@AuraActivity,d.kind!!,d.address)}
     if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription=d.name,modifier=Modifier.size(94.dp),contentScale=ContentScale.Fit)else Icon(Icons.Filled.Notifications,d.name,modifier=Modifier.size(72.dp))
-    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(d.state,style=MaterialTheme.typography.bodyMedium,color=if(d.state=="Connected")MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);if(d.state=="Connected")Text(Prefs.battery(d.battery),style=MaterialTheme.typography.bodySmall)}
+    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(when(d.state){"Connected"->"● Connected";"Disconnected"->"○ Disconnected";else->d.state},style=MaterialTheme.typography.bodyMedium,color=if(d.state=="Connected")MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);if(d.state=="Connected"&&d.kind=="earbuds")Text(if(d.battery in 0..100)"Battery "+d.battery+"%" else "Battery unavailable",style=MaterialTheme.typography.bodySmall)}
     Text("›",style=MaterialTheme.typography.headlineSmall)
    }
   }
@@ -178,6 +179,7 @@ class AuraActivity: ComponentActivity() {
  @Composable private fun Choice(title:String,value:String,values:List<String>,change:(String)->Unit){var show by remember{mutableStateOf(false)};Setting(title,value){show=true};if(show)AlertDialog(onDismissRequest={show=false},title={Text(title)},text={Column{values.forEach{v->Row(Modifier.fillMaxWidth().clickable{change(v);show=false},verticalAlignment=Alignment.CenterVertically){RadioButton(value==v,onClick={change(v);show=false});Text(v)}}}},confirmButton={TextButton(onClick={show=false}){Text("Close")}})}
  @Composable private fun PopupOptions(revision:Int){key(revision){Section("Connection popups"){
   Choice("Auto-dismiss",prefs.getInt("duration",5).let{if(it==0)"Manual" else it.toString()},listOf("3","5","10","15","Manual")){update("duration",if(it=="Manual")0 else it.toInt())}
+  Choice("Popup style",prefs.getString("popup_style","Expressive")?:"Expressive",listOf("Expressive","Minimal")){update("popup_style",it)}
   Choice("Popup height",prefs.getInt("height",50).toString()+"%",listOf("35%","50%","60%","75%")){update("height",it.removeSuffix("%").toInt())}
   Choice("Popup position",prefs.getString("position","Bottom")?:"Bottom",listOf("Bottom","Top")){update("position",it)}
   Choice("Popup appearance",prefs.getString("popup_theme","Follow app")?:"Follow app",listOf("Follow app","Light","Dark")){update("popup_theme",it)}
