@@ -14,8 +14,8 @@ final class Ui {
  static int ink(Context c){return Color.parseColor(dark(c)?"#EDF3FF":"#19283E");}
  static int accent(Context c){return Color.parseColor(dark(c)?"#83E6C1":"#21664F");}
  static GradientDrawable shape(int color,int r,Context c){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,r));return d;}
- static LinearLayout col(Context c){LinearLayout l=new LinearLayout(c);l.setOrientation(1);return l;}
- static TextView text(Context c,String s,int sp,boolean bold){TextView t=new TextView(c);t.setText(s);t.setTextSize(sp);t.setTextColor(ink(c));if(bold)t.setTypeface(null,1);return t;}
+ static LinearLayout col(Context c){LinearLayout l=new LinearLayout(c);l.setOrientation(LinearLayout.VERTICAL);return l;}
+ static TextView text(Context c,String s,int sp,boolean bold){TextView t=new TextView(c);t.setText(s);t.setTextSize(sp);t.setTextColor(ink(c));if(bold)t.setTypeface(null,Typeface.BOLD);return t;}
  static void gap(LinearLayout l,int h){View v=new View(l.getContext());l.addView(v,new LinearLayout.LayoutParams(1,dp(l.getContext(),h)));}
  static TextView action(Context c,String s,Runnable run){TextView t=text(c,s,16,true);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(c,48));t.setBackground(shape(Prefs.p(c).getBoolean("dynamic",false)?c.getColor(android.R.color.system_accent1_200):Color.parseColor("#C8B9F4"),28,c));t.setTextColor(Color.parseColor("#19283E"));t.setOnClickListener(v->run.run());return t;}
  static LinearLayout card(Context c){LinearLayout l=col(c);l.setPadding(dp(c,18),dp(c,16),dp(c,18),dp(c,16));l.setBackground(shape(surface(c),26,c));return l;}
