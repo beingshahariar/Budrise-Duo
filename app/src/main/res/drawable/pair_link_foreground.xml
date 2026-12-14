@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+ android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+ <!-- Concept 3: interlocking rounded links framing the Bluetooth rune. -->
+ <group android:scaleX="0.84" android:scaleY="0.84" android:pivotX="54" android:pivotY="54">
+  <path android:strokeColor="#C8F5FF" android:strokeWidth="5.8" android:strokeLineCap="round" android:strokeLineJoin="round"
+   android:pathData="M61,29 C59,24 53,23 48,23 H43 C31,23 23,31 23,43 V48 C23,57 28,64 35,66 M71,42 C80,44 85,51 85,61 V66 C85,78 77,85 65,85 H60 C52,85 46,82 43,79"/>
+  <path android:strokeColor="#C8F5FF" android:strokeWidth="4.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+   android:pathData="M54,38 V70 L63,61 L43,45 M54,38 L63,47 L43,63"/>
+ </group>
+</vector>

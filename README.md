@@ -3,9 +3,12 @@
 Native Android 16+ Bluetooth connection cards for your selected devices.
 
 ## Download
-**[Download PairAura v1.0.5 APK](https://github.com/beingshahariar/Budrise-Duo/releases/download/v1.0.5/PairAura-v1.0.5.apk)** · [All releases](https://github.com/beingshahariar/Budrise-Duo/releases)
+**[Download PairAura v1.0.6 APK](https://github.com/beingshahariar/Budrise-Duo/releases/download/v1.0.6/PairAura-v1.0.6.apk)** · [All releases](https://github.com/beingshahariar/Budrise-Duo/releases)
 
-![Selected launcher artwork](artwork/approved/launcher.webp)
+## v1.0.6
+- Selected concept 3: clean navy/cyan Bluetooth-link adaptive vector icon with matching monochrome glyph.
+- Earbuds default popup removes transparent margins (native 905 × 1028 crop; no resizing). The original 1254 × 1254 source is preserved; watch and custom photos retain their framing.
+- Existing functionality unchanged.
 
 ## v1.0.5
 - Larger popup product image area with original 1254 × 1254 PNGs unchanged and filtered FIT_CENTER scaling.
