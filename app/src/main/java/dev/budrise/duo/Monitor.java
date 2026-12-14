@@ -30,7 +30,7 @@ public class Monitor extends Service {
    }
    BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE,BluetoothDevice.class); String k=Prefs.kind(c,d);
    if(k==null)return;
-   String a=d.getAddress(); String n=d.getName(); if(n==null)n=Prefs.title(k);
+   String a; String n; try { a=d.getAddress(); n=d.getName(); } catch(SecurityException denied){return;} if(n==null)n=Prefs.title(k);
    if(BATTERY.equals(action)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1); batteries.put(a,b);return;}
    boolean connected=BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
    if(!connected&&!BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action))return;
