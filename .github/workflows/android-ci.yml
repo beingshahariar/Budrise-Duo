@@ -82,22 +82,22 @@ jobs:
           unzip -l "$apk" | grep 'assets/watch.png'
           unzip -p "$apk" assets/earbuds.png | cmp - app/src/main/assets/earbuds.png
           unzip -p "$apk" assets/watch.png | cmp - app/src/main/assets/watch.png
-          cp "$apk" PairAura-v1.0.4.apk
-          sha256sum PairAura-v1.0.4.apk > PairAura-v1.0.4.apk.sha256
+          cp "$apk" PairAura-v1.0.5.apk
+          sha256sum PairAura-v1.0.5.apk > PairAura-v1.0.5.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: PairAura-v1.0.4
+          name: PairAura-v1.0.5
           path: |
-            PairAura-v1.0.4.apk
-            PairAura-v1.0.4.apk.sha256
+            PairAura-v1.0.5.apk
+            PairAura-v1.0.5.apk.sha256
       - name: Publish downloadable release
         if: github.ref == 'refs/heads/pairaura'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.0.4 >/dev/null 2>&1; then
-            echo 'v1.0.4 already exists; refusing to overwrite.'
+          if gh release view v1.0.5 >/dev/null 2>&1; then
+            echo 'v1.0.5 already exists; refusing to overwrite.'
             exit 0
           fi
-          gh release create v1.0.4 PairAura-v1.0.4.apk PairAura-v1.0.4.apk.sha256 --target "$GITHUB_SHA" --latest --title "PairAura v1.0.4" --notes "Android 16+ phone-test build. Selected high-resolution ICE PRIME and IMIKI HOLO 2 artwork and the exact approved premium earbuds/watch orbit icon. No Bluetooth, popup gesture, or layout changes from v1.0.3. Android 16+. Build and lint verified by CI; real-device testing remains the user's acceptance step. $SIGNING_NOTE"
+          gh release create v1.0.5 PairAura-v1.0.5.apk PairAura-v1.0.5.apk.sha256 --target "$GITHUB_SHA" --latest --title "PairAura v1.0.5" --notes "Android 16+ phone-test build. Larger popup artwork display using the same full-resolution PNGs and aspect ratio. Four-second default and replacement for the old three-second option. Watch Connected/Disconnected status and Bluetooth on/off footer, including adapter-off events. Existing earbuds battery behavior and launcher icon retained. Android 16+. Build and lint verified by CI; real-device testing remains the user's acceptance step. $SIGNING_NOTE"

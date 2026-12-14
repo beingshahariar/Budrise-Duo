@@ -34,7 +34,7 @@ public class Monitor extends Service {
       }
       states.put(address,"Disconnected");
      }
-     batteries.clear();if(probe!=null)probe.cancelAll();queue.clear();dismiss();for(Event e:alerts)enqueue(e);
+     batteries.clear();if(probe!=null)probe.cancelAll();queue.removeIf(e->!e.preview&&e.connected);if(visibleEvent!=null&&!visibleEvent.preview&&visibleEvent.connected)dismiss();for(Event e:alerts)enqueue(e);
     } return;
    }
    BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE,BluetoothDevice.class); String k=Prefs.kind(c,d);
@@ -103,7 +103,7 @@ public class Monitor extends Service {
   }catch(RuntimeException ignored){overlay=null;visibleEvent=null;handler.post(this::next);}
  }
  private void pauseDismiss(){if(timeout!=null){handler.removeCallbacks(timeout);timeout=null;}}
- private void scheduleDismiss(View card){pauseDismiss();if(overlay!=card||exiting||destroyed)return;int seconds=Prefs.p(this).getInt("duration",5);if(seconds>0){timeout=this::dismiss;handler.postDelayed(timeout,seconds*1000L);}}
+ private void scheduleDismiss(View card){pauseDismiss();if(overlay!=card||exiting||destroyed)return;int seconds=PopupPolicy.durationSeconds(Prefs.p(this).getInt("duration",4));if(seconds>0){timeout=this::dismiss;handler.postDelayed(timeout,seconds*1000L);}}
  private void dismiss(){if(timeout!=null){handler.removeCallbacks(timeout);timeout=null;}View card=overlay;if(card==null){next();return;}if(exiting)return;exiting=true;card.setEnabled(false);
   card.animate().withEndAction(null).cancel();
   if(!destroyed&&Prefs.p(this).getBoolean("motion",true)&&android.animation.ValueAnimator.areAnimatorsEnabled()){

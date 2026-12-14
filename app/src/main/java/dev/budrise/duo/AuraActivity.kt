@@ -139,7 +139,7 @@ class AuraActivity: ComponentActivity() {
         Section("About"){
          Setting("GitHub repository","Source code"){open("https://github.com/beingshahariar/Budrise-Duo/tree/pairaura")}
          Setting("Check for updates","GitHub releases"){open("https://github.com/beingshahariar/Budrise-Duo/releases")}
-         Text("App version · 1.0.4",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
+         Text("App version · 1.0.5",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
         }
        }
       }
@@ -178,7 +178,7 @@ class AuraActivity: ComponentActivity() {
  @Composable private fun Toggle(title:String,sub:String,checked:Boolean,change:(Boolean)->Unit){Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(sub,style=MaterialTheme.typography.bodySmall)};Switch(checked,onCheckedChange=change)}}
  @Composable private fun Choice(title:String,value:String,values:List<String>,change:(String)->Unit){var show by remember{mutableStateOf(false)};Setting(title,value){show=true};if(show)AlertDialog(onDismissRequest={show=false},title={Text(title)},text={Column{values.forEach{v->Row(Modifier.fillMaxWidth().clickable{change(v);show=false},verticalAlignment=Alignment.CenterVertically){RadioButton(value==v,onClick={change(v);show=false});Text(v)}}}},confirmButton={TextButton(onClick={show=false}){Text("Close")}})}
  @Composable private fun PopupOptions(revision:Int){key(revision){Section("Connection popups"){
-  Choice("Auto-dismiss",prefs.getInt("duration",5).let{if(it==0)"Manual" else it.toString()},listOf("3","5","10","15","Manual")){update("duration",if(it=="Manual")0 else it.toInt())}
+  Choice("Auto-dismiss",PopupPolicy.durationSeconds(prefs.getInt("duration",4)).let{if(it==0)"Manual" else it.toString()},listOf("4","5","10","15","Manual")){update("duration",if(it=="Manual")0 else it.toInt())}
   Choice("Popup style",prefs.getString("popup_style","Expressive")?:"Expressive",listOf("Expressive","Minimal")){update("popup_style",it)}
   Choice("Popup height",prefs.getInt("height",50).toString()+"%",listOf("30%","35%","50%","60%","75%")){update("height",it.removeSuffix("%").toInt())}
   Choice("Popup position",prefs.getString("position","Bottom")?:"Bottom",listOf("Bottom","Top")){update("position",it)}

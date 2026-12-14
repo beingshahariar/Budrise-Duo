@@ -15,17 +15,17 @@ final class Ui {
  static void gap(LinearLayout l,int n){l.addView(new View(l.getContext()),new LinearLayout.LayoutParams(1,dp(l.getContext(),n)));}
  static View popup(Context c,String k,String n,String address,boolean connected,int battery,boolean preview,boolean off,boolean top,int edgeInset,int contentHeight,Runnable close,Runnable pause,Runnable resume){
   Sheet sheet=new Sheet(c,top,close,pause,resume);sheet.setOrientation(LinearLayout.VERTICAL);sheet.setGravity(Gravity.CENTER_HORIZONTAL);
-  boolean compact=contentHeight<dp(c,340);int vertical=dp(c,compact?8:14);
-  sheet.setPadding(dp(c,22),vertical+(top?edgeInset:0),dp(c,22),vertical+(top?0:edgeInset));
+  boolean compact=contentHeight<dp(c,340);int vertical=dp(c,compact?6:10);
+  sheet.setPadding(dp(c,12),vertical+(top?edgeInset:0),dp(c,12),vertical+(top?0:edgeInset));
   int r=dp(c,Prefs.p(c).getInt("radius",32));GradientDrawable bg=new GradientDrawable();bg.setColor(connected?surface(c):androidx.core.graphics.ColorUtils.blendARGB(surface(c),dark(c)?0xff9B454A:0xffF5B8B8,.16f));bg.setCornerRadii(top?new float[]{0,0,0,0,r,r,r,r}:new float[]{r,r,r,r,0,0,0,0});sheet.setBackground(bg);
   int statusInk=connected?accent(c):(dark(c)?0xffFFB4AB:0xff9C3434);int statusFill=connected?(dark(c)?0xff324b47:0xffD5E9E2):(dark(c)?0xff5B3034:0xffFAD9D6);
-  FrameLayout drag=new FrameLayout(c);View line=new View(c);line.setBackground(shape(c,statusInk,3));FrameLayout.LayoutParams lineParams=new FrameLayout.LayoutParams(dp(c,32),dp(c,4),Gravity.CENTER);drag.addView(line,lineParams);sheet.addView(drag,new LinearLayout.LayoutParams(-1,dp(c,compact?18:28)));
+  FrameLayout drag=new FrameLayout(c);View line=new View(c);line.setBackground(shape(c,statusInk,3));FrameLayout.LayoutParams lineParams=new FrameLayout.LayoutParams(dp(c,32),dp(c,4),Gravity.CENTER);drag.addView(line,lineParams);sheet.addView(drag,new LinearLayout.LayoutParams(-1,dp(c,compact?16:22)));
   drag.setContentDescription("Dismiss popup");drag.setOnClickListener(v->close.run());
   TextView title=text(c,n+(preview?" preview":""),compact?18:22,false);title.setMaxLines(2);sheet.addView(title);gap(sheet,compact?3:6);
-  TextView label=text(c,off?"Bluetooth off":connected?"Connected":"Disconnected",14,true);label.setTextColor(statusInk);label.setPadding(dp(c,16),dp(c,6),dp(c,16),dp(c,6));if(!"Minimal".equals(Prefs.p(c).getString("popup_style","Expressive")))label.setBackground(shape(c,statusFill,28));sheet.addView(label,new LinearLayout.LayoutParams(-2,-2));gap(sheet,compact?5:12);
-  ImageView im=new ImageView(c);im.setScaleType(ImageView.ScaleType.FIT_CENTER);im.setContentDescription(n);Bitmap b=Artwork.bitmap(c,k,address);if(b!=null)im.setImageBitmap(b);else im.setImageResource(android.R.drawable.stat_sys_data_bluetooth);sheet.addView(im,new LinearLayout.LayoutParams(-1,0,1f));gap(sheet,compact?5:12);
+  TextView label=text(c,PopupPolicy.statusLabel(k,connected,off),14,true);label.setTextColor(statusInk);label.setPadding(dp(c,16),dp(c,6),dp(c,16),dp(c,6));if(!"Minimal".equals(Prefs.p(c).getString("popup_style","Expressive")))label.setBackground(shape(c,statusFill,28));sheet.addView(label,new LinearLayout.LayoutParams(-2,-2));gap(sheet,compact?3:5);
+  ImageView im=new ImageView(c);im.setScaleType(ImageView.ScaleType.FIT_CENTER);im.setFilterBitmap(true);im.setContentDescription(n);Bitmap b=Artwork.bitmap(c,k,address);if(b!=null)im.setImageBitmap(b);else im.setImageResource(android.R.drawable.stat_sys_data_bluetooth);sheet.addView(im,new LinearLayout.LayoutParams(-1,0,1f));gap(sheet,compact?3:5);
   if(PopupPolicy.showBattery(k,connected)){TextView bt=text(c,PopupPolicy.batteryLabel(battery),14,false);bt.setTag("battery");bt.setPadding(dp(c,15),dp(c,8),dp(c,15),dp(c,8));bt.setBackground(shape(c,dark(c)?0xff324b47:0xffD5E9E2,28));sheet.addView(bt,new LinearLayout.LayoutParams(-2,-2));}
-  else {TextView done=text(c,"Dismiss",15,true);done.setOnClickListener(v->close.run());done.setMinHeight(dp(c,compact?40:48));done.setPadding(dp(c,24),0,dp(c,24),0);sheet.addView(done,new LinearLayout.LayoutParams(-1,-2));}
+  else {TextView done=text(c,PopupPolicy.footerLabel(k,connected),15,true);done.setOnClickListener(v->close.run());done.setMinHeight(dp(c,44));done.setPadding(dp(c,24),0,dp(c,24),0);sheet.addView(done,new LinearLayout.LayoutParams(-1,-2));}
   return sheet;
  }
  /** Whole-sheet drag interception: image, title, battery, and empty surface. */
