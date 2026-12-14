@@ -60,15 +60,15 @@ class AuraActivity: ComponentActivity() {
   }?.sortedBy{it.name}?:emptyList()}catch(e:SecurityException){emptyList()}
  }
  private fun listener(enable:Boolean){
-  if(enable&&!Prefs.allowed(this)){permission.launch(Manifest.permission.BLUETOOTH_CONNECT);return}
-  if(enable&&!Settings.canDrawOverlays(this)){overlayPermission();return}
+  if(enable&&!Prefs.allowed(this@AuraActivity)){permission.launch(Manifest.permission.BLUETOOTH_CONNECT);return}
+  if(enable&&!Settings.canDrawOverlays(this@AuraActivity)){overlayPermission();return}
   update("enabled",enable)
   try{if(enable)startForegroundService(Intent(this,Monitor::class.java))else stopService(Intent(this,Monitor::class.java))}catch(e:RuntimeException){update("enabled",false);Toast.makeText(this,"Listener could not start",Toast.LENGTH_SHORT).show()}
  }
  private fun overlayPermission(){startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+packageName)))}
  private fun preview(kind:String,connected:Boolean,address:String=""){
-  if(!Settings.canDrawOverlays(this)){overlayPermission();return}
-  if(!Prefs.allowed(this)){permission.launch(Manifest.permission.BLUETOOTH_CONNECT);return}
+  if(!Settings.canDrawOverlays(this@AuraActivity)){overlayPermission();return}
+  if(!Prefs.allowed(this@AuraActivity)){permission.launch(Manifest.permission.BLUETOOTH_CONNECT);return}
   val i=Intent(this,Monitor::class.java).setAction("preview").putExtra("kind",kind).putExtra("connected",connected).putExtra("address",address)
   try{if(Monitor.running)startService(i)else{update("enabled",true);startForegroundService(i)}}catch(e:RuntimeException){Toast.makeText(this,"Preview unavailable",Toast.LENGTH_SHORT).show()}
  }
@@ -107,18 +107,18 @@ class AuraActivity: ComponentActivity() {
         Card(colors=CardDefaults.cardColors(containerColor=scheme.secondaryContainer),shape=RoundedCornerShape(26.dp)){
          Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(if(Monitor.running)"Device listener active" else "Device listener paused",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Text(if(Monitor.running)"Ready for your selected devices" else "Enable to receive connection cards",style=MaterialTheme.typography.bodySmall)};Switch(checked=Monitor.running,onCheckedChange={listener(it)})}
         }
-        if(!Prefs.allowed(this)||!Settings.canDrawOverlays(this)){Section("Complete setup"){Setting("Nearby devices",if(Prefs.allowed(this))"Granted" else "Permission needed"){permission.launch(Manifest.permission.BLUETOOTH_CONNECT)};Setting("Display over other apps",if(Settings.canDrawOverlays(this))"Granted" else "Permission needed"){overlayPermission()}}}
+        if(!Prefs.allowed(this@AuraActivity)||!Settings.canDrawOverlays(this@AuraActivity)){Section("Complete setup"){Setting("Nearby devices",if(Prefs.allowed(this@AuraActivity))"Granted" else "Permission needed"){permission.launch(Manifest.permission.BLUETOOTH_CONNECT)};Setting("Display over other apps",if(Settings.canDrawOverlays(this@AuraActivity))"Granted" else "Permission needed"){overlayPermission()}}}
         Text("Your devices",style=MaterialTheme.typography.titleMedium)
         if(selected.isEmpty())Card(Modifier.fillMaxWidth()){Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text("No selected devices",style=MaterialTheme.typography.titleLarge);Text("Add your earbuds or watch. Other Bluetooth devices will never trigger automatic popups.")}}
         selected.forEach{d->DeviceCard(d,changes){editing=d}}
-        Button(onClick={if(!Prefs.allowed(this))permission.launch(Manifest.permission.BLUETOOTH_CONNECT)else chooser=true},modifier=Modifier.fillMaxWidth().height(56.dp),shape=RoundedCornerShape(28.dp)){Text("+  Add device")}
+        Button(onClick={if(!Prefs.allowed(this@AuraActivity))permission.launch(Manifest.permission.BLUETOOTH_CONNECT)else chooser=true},modifier=Modifier.fillMaxWidth().height(56.dp),shape=RoundedCornerShape(28.dp)){Text("+  Add device")}
        }
        1->{
         Section("Live preview"){
          selected.forEach{d->Text(d.name,fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(12.dp));Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedButton({preview(d.kind!!,true,d.address)},Modifier.weight(1f)){Text("Connected")};OutlinedButton({preview(d.kind!!,false,d.address)},Modifier.weight(1f)){Text("Disconnected")}}}
          if(selected.isEmpty()){Setting("Preview earbuds","Connected"){preview("earbuds",true)};Setting("Preview smartwatch","Connected"){preview("watch",true)};Setting("Preview disconnect","Earbuds"){preview("earbuds",false)}}
         }
-        PopupOptions()
+        PopupOptions(changes)
        }
        else->{
         Section("Appearance"){
@@ -127,10 +127,10 @@ class AuraActivity: ComponentActivity() {
          Choice("Corner radius",prefs.getInt("radius",32).toString(),listOf("20","26","32","40")){update("radius",it.toInt())}
          Toggle("Animations","Screen and popup motion",prefs.getBoolean("motion",true)){update("motion",it)}
         }
-        PopupOptions()
+        PopupOptions(changes)
         Section("System integration"){
-         Setting("Nearby devices",if(Prefs.allowed(this))"Granted" else "Not granted"){permission.launch(Manifest.permission.BLUETOOTH_CONNECT)}
-         Setting("Display over other apps",if(Settings.canDrawOverlays(this))"Granted" else "Not granted"){overlayPermission()}
+         Setting("Nearby devices",if(Prefs.allowed(this@AuraActivity))"Granted" else "Not granted"){permission.launch(Manifest.permission.BLUETOOTH_CONNECT)}
+         Setting("Display over other apps",if(Settings.canDrawOverlays(this@AuraActivity))"Granted" else "Not granted"){overlayPermission()}
          Toggle("Background listener","Foreground service",Monitor.running){listener(it)}
          Toggle("Start after reboot","Restore listener",prefs.getBoolean("boot",true)){update("boot",it)}
          Setting("Notifications","Manage permission"){permission.launch(Manifest.permission.POST_NOTIFICATIONS)}
@@ -163,7 +163,7 @@ class AuraActivity: ComponentActivity() {
  @Composable private fun DeviceCard(d:AuraDevice,revision:Int,onClick:()->Unit){
   Card(onClick=onClick,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){
    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-    val bitmap=remember(d.address,d.kind,revision){Artwork.bitmap(this,d.kind!!,d.address)}
+    val bitmap=remember(d.address,d.kind,revision){Artwork.bitmap(this@AuraActivity,d.kind!!,d.address)}
     if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription=d.name,modifier=Modifier.size(94.dp),contentScale=ContentScale.Fit)else Icon(Icons.Filled.Notifications,d.name,modifier=Modifier.size(72.dp))
     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(d.state,style=MaterialTheme.typography.bodyMedium,color=if(d.state=="Connected")MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);if(d.state=="Connected")Text(Prefs.battery(d.battery),style=MaterialTheme.typography.bodySmall)}
     Text("›",style=MaterialTheme.typography.headlineSmall)
@@ -176,13 +176,13 @@ class AuraActivity: ComponentActivity() {
  @Composable private fun Setting(title:String,sub:String,action:()->Unit){Row(Modifier.fillMaxWidth().clickable(onClick=action).padding(horizontal=16.dp,vertical=14.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(sub,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Text("›",style=MaterialTheme.typography.titleLarge)}}
  @Composable private fun Toggle(title:String,sub:String,checked:Boolean,change:(Boolean)->Unit){Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(sub,style=MaterialTheme.typography.bodySmall)};Switch(checked,onCheckedChange=change)}}
  @Composable private fun Choice(title:String,value:String,values:List<String>,change:(String)->Unit){var show by remember{mutableStateOf(false)};Setting(title,value){show=true};if(show)AlertDialog(onDismissRequest={show=false},title={Text(title)},text={Column{values.forEach{v->Row(Modifier.fillMaxWidth().clickable{change(v);show=false},verticalAlignment=Alignment.CenterVertically){RadioButton(value==v,onClick={change(v);show=false});Text(v)}}}},confirmButton={TextButton(onClick={show=false}){Text("Close")}})}
- @Composable private fun PopupOptions(){Section("Connection popups"){
+ @Composable private fun PopupOptions(revision:Int){key(revision){Section("Connection popups"){
   Choice("Auto-dismiss",prefs.getInt("duration",5).let{if(it==0)"Manual" else it.toString()},listOf("3","5","10","15","Manual")){update("duration",if(it=="Manual")0 else it.toInt())}
   Choice("Popup height",prefs.getInt("height",50).toString()+"%",listOf("35%","50%","60%","75%")){update("height",it.removeSuffix("%").toInt())}
   Choice("Popup position",prefs.getString("position","Bottom")?:"Bottom",listOf("Bottom","Top")){update("position",it)}
   Choice("Popup appearance",prefs.getString("popup_theme","Follow app")?:"Follow app",listOf("Follow app","Light","Dark")){update("popup_theme",it)}
   Toggle("Disconnect alerts","Selected devices only",prefs.getBoolean("disconnect",true)){update("disconnect",it)}
   Toggle("Bluetooth-off alerts","Previously connected selected devices",prefs.getBoolean("bluetooth_off",true)){update("bluetooth_off",it)}
- }}
+ }}}
  private fun open(url:String){try{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}catch(e:Exception){Toast.makeText(this,"No browser found",Toast.LENGTH_SHORT).show()}}
 }

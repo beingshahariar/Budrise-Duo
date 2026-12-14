@@ -7,18 +7,20 @@ def cutout(src, dst):
     w,h=im.size
     pix=im.load()
     seen=set()
+    threshold=75 if src.stem=="earbuds" else 145
+    chroma=24 if src.stem=="earbuds" else 30
     for y in range(h):
         for x in range(w):
             if (x,y) in seen: continue
             r,g,b,a=pix[x,y]
-            if min(r,g,b)<145 or max(r,g,b)-min(r,g,b)>30: continue
+            if min(r,g,b)<threshold or max(r,g,b)-min(r,g,b)>chroma: continue
             q=deque([(x,y)]);seen.add((x,y));part=[];border=False
             while q:
                 u,v=q.popleft();part.append((u,v));border |= u in (0,w-1) or v in (0,h-1)
                 for i,j in ((u-1,v),(u+1,v),(u,v-1),(u,v+1)):
                     if not (0<=i<w and 0<=j<h) or (i,j) in seen: continue
                     r,g,b,a=pix[i,j]
-                    if min(r,g,b)>=145 and max(r,g,b)-min(r,g,b)<=30:
+                    if min(r,g,b)>=threshold and max(r,g,b)-min(r,g,b)<=chroma:
                         seen.add((i,j));q.append((i,j))
             # Exterior background and substantial enclosed white area (watch strap opening).
             bright=sum(1 for u,v in part if min(pix[u,v][:3])>=225)
