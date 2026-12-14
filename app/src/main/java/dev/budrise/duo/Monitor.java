@@ -12,10 +12,10 @@ public class Monitor extends Service {
  static volatile boolean running=false;
  static final Map<String,Integer> batteries=new HashMap<>();
  static final Map<String,String> states=new HashMap<>();
- private final Map<String,Long> last=new HashMap<>();
+ 
  private final ArrayDeque<Event> queue=new ArrayDeque<>();
  private final Handler handler=new Handler(Looper.getMainLooper());
- private View overlay; private Runnable timeout; private boolean registered;
+ private View overlay; private Event visibleEvent; private Runnable timeout; private boolean registered, exiting, destroyed; private final SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&key.startsWith("kind_"))handler.post(()->{queue.removeIf(e->!eligible(e));if(visibleEvent!=null&&!eligible(visibleEvent))dismiss();});};
  private record Event(String kind,String name,String address,boolean connected,boolean preview){}
  private static final String BATTERY="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED";
  private final BroadcastReceiver receiver=new BroadcastReceiver(){
@@ -34,10 +34,10 @@ public class Monitor extends Service {
    if(BATTERY.equals(action)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1); batteries.put(a,b);return;}
    boolean connected=BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
    if(!connected&&!BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action))return;
-   String key=a+connected; long now=SystemClock.elapsedRealtime();
-   Long old=last.put(key,now); if(old!=null&&now-old<1800)return;
+   String current=states.get(a); if((connected?"Connected":"Disconnected").equals(current))return;
+   
    states.put(a,connected?"Connected":"Disconnected"); if(!connected)batteries.remove(a);
-   if(connected||Prefs.p(c).getBoolean("disconnect",true))enqueue(new Event(k,n,a,connected,false));
+   if((connected||Prefs.p(c).getBoolean("disconnect",true))&&Prefs.p(c).getBoolean("popup_"+a,true))enqueue(new Event(k,n,a,connected,false));
   }
  };
  @Override public void onCreate(){
@@ -45,29 +45,44 @@ public class Monitor extends Service {
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel("monitor","Device listener",NotificationManager.IMPORTANCE_LOW));
   PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
-  Notification n=new Notification.Builder(this,"monitor").setSmallIcon(android.R.drawable.stat_sys_data_bluetooth).setContentTitle("Budrise Duo").setContentText("Bluetooth device listener active").setOngoing(true).setContentIntent(open).build();
+  Notification n=new Notification.Builder(this,"monitor").setSmallIcon(android.R.drawable.stat_sys_data_bluetooth).setContentTitle("PairAura").setContentText("Bluetooth device listener active").setOngoing(true).setContentIntent(open).build();
   try{startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);}catch(RuntimeException e){stopSelf();return;}
   IntentFilter f=new IntentFilter(); f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);f.addAction(BATTERY);
-  registerReceiver(receiver,f,Context.RECEIVER_EXPORTED);registered=true;running=true;
+  registerReceiver(receiver,f,Context.RECEIVER_EXPORTED);registered=true;Prefs.p(this).registerOnSharedPreferenceChangeListener(changes);running=true;
  }
  @Override public int onStartCommand(Intent i,int flags,int id){
   if(!running)return START_NOT_STICKY;
   if(i!=null&&"preview".equals(i.getAction())){String k=i.getStringExtra("kind");if(k!=null)enqueue(new Event(k,Prefs.title(k),"",true,true));}
   return Prefs.p(this).getBoolean("enabled",false)?START_STICKY:START_NOT_STICKY;
  }
- private void enqueue(Event e){if(!Settings.canDrawOverlays(this))return;if(queue.size()>=8)queue.removeFirst();queue.addLast(e);if(overlay==null)next();}
+ private boolean eligible(Event e){return e.preview||Prefs.allowed(this)&&Prefs.registered(this,e.address,e.kind)&&Prefs.p(this).getBoolean("popup_"+e.address,true);}
+ private void enqueue(Event e){if(destroyed||!eligible(e)||!Settings.canDrawOverlays(this))return;if(queue.size()>=8)queue.removeFirst();queue.addLast(e);if(overlay==null)next();}
  private void next(){
-  if(overlay!=null||queue.isEmpty()||!Settings.canDrawOverlays(this))return;
+  if(destroyed||overlay!=null||!Settings.canDrawOverlays(this))return;
+  while(!queue.isEmpty()&&!eligible(queue.peekFirst()))queue.removeFirst(); if(queue.isEmpty())return;
   Event e=queue.removeFirst();
   WindowManager wm=getSystemService(WindowManager.class);
   View card=Ui.popup(this,e.kind,e.name,e.connected,e.preview? -1:batteries.getOrDefault(e.address,-1),e.preview,this::dismiss);
   WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,android.graphics.PixelFormat.TRANSLUCENT);
   lp.gravity=Gravity.BOTTOM;lp.y=Ui.dp(this,48);
-  try{wm.addView(card,lp);overlay=card;if(Prefs.p(this).getBoolean("motion",true)){card.setTranslationY(Ui.dp(this,100));card.setAlpha(0);card.animate().translationY(0).alpha(1).setDuration(240).start();}
-   int seconds=Prefs.p(this).getInt("duration",5); if(seconds>0){timeout=this::dismiss;handler.postDelayed(timeout,seconds*1000L);}
-  }catch(RuntimeException ignored){overlay=null;}
+  try{
+   boolean motion=Prefs.p(this).getBoolean("motion",true)&&android.animation.ValueAnimator.areAnimatorsEnabled();
+   if(motion)card.setAlpha(0);
+   wm.addView(card,lp);overlay=card;visibleEvent=e;
+   card.post(()->{if(overlay!=card||exiting||destroyed)return;
+    if(motion){card.setTranslationY(card.getHeight()+Ui.dp(this,64));card.setAlpha(1);card.animate().translationY(0).setInterpolator(new android.view.animation.PathInterpolator(.2f,.8f,.2f,1f)).setDuration(380).withEndAction(()->scheduleDismiss(card)).start();}
+    else scheduleDismiss(card);
+   });
+  }catch(RuntimeException ignored){overlay=null;visibleEvent=null;handler.post(this::next);}
  }
- private void dismiss(){if(timeout!=null){handler.removeCallbacks(timeout);timeout=null;}if(overlay!=null){try{getSystemService(WindowManager.class).removeView(overlay);}catch(RuntimeException ignored){}overlay=null;}next();}
- @Override public void onDestroy(){queue.clear();dismiss();if(registered)unregisterReceiver(receiver);running=false;states.clear();batteries.clear();super.onDestroy();}
+ private void scheduleDismiss(View card){if(overlay!=card||exiting||destroyed)return;int seconds=Prefs.p(this).getInt("duration",5);if(seconds>0){timeout=this::dismiss;handler.postDelayed(timeout,seconds*1000L);}}
+ private void dismiss(){if(timeout!=null){handler.removeCallbacks(timeout);timeout=null;}View card=overlay;if(card==null){next();return;}if(exiting)return;exiting=true;
+  card.animate().withEndAction(null).cancel();
+  if(!destroyed&&Prefs.p(this).getBoolean("motion",true)&&android.animation.ValueAnimator.areAnimatorsEnabled()){
+   card.animate().translationY(card.getHeight()+Ui.dp(this,64)).alpha(0).setInterpolator(new android.view.animation.AccelerateInterpolator()).setDuration(250).withEndAction(()->remove(card)).start();
+  }else remove(card);
+ }
+ private void remove(View card){if(overlay!=card)return;try{getSystemService(WindowManager.class).removeViewImmediate(card);}catch(RuntimeException ignored){}overlay=null;visibleEvent=null;exiting=false;next();}
+ @Override public void onDestroy(){destroyed=true;queue.clear();handler.removeCallbacksAndMessages(null);if(overlay!=null){overlay.animate().withEndAction(null).cancel();remove(overlay);}Prefs.p(this).unregisterOnSharedPreferenceChangeListener(changes);if(registered)unregisterReceiver(receiver);running=false;states.clear();batteries.clear();super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }

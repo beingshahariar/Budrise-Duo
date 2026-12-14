@@ -1,7 +1,7 @@
 name: Android CI and release
 on:
   push:
-    branches: [main]
+    branches: [pairaura]
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -34,9 +34,19 @@ jobs:
           "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0"
       - name: Compile and lint
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Upload lint diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pairaura-lint
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+      - name: Print lint diagnostics
+        if: failure()
+        run: find app/build -name 'lint-results-debug.txt' -exec cat {} \\;
       - uses: actions/upload-artifact@v4
         with:
-          name: Budrise-Duo-v1.0.0-development
+          name: PairAura-v1.0.0-development
           path: app/build/outputs/apk/debug/*.apk
       - name: Verify original artwork
         if: startsWith(github.ref, 'refs/tags/v')
@@ -44,19 +54,19 @@ jobs:
       - name: Signed release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
-          BUDRISE_KEYSTORE_BASE64: ${{ secrets.BUDRISE_KEYSTORE_BASE64 }}
-          BUDRISE_STORE_PASSWORD: ${{ secrets.BUDRISE_STORE_PASSWORD }}
-          BUDRISE_KEY_ALIAS: ${{ secrets.BUDRISE_KEY_ALIAS }}
-          BUDRISE_KEY_PASSWORD: ${{ secrets.BUDRISE_KEY_PASSWORD }}
+          PAIRAURA_KEYSTORE_BASE64: ${{ secrets.PAIRAURA_KEYSTORE_BASE64 }}
+          PAIRAURA_STORE_PASSWORD: ${{ secrets.PAIRAURA_STORE_PASSWORD }}
+          PAIRAURA_KEY_ALIAS: ${{ secrets.PAIRAURA_KEY_ALIAS }}
+          PAIRAURA_KEY_PASSWORD: ${{ secrets.PAIRAURA_KEY_PASSWORD }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -n "$BUDRISE_KEYSTORE_BASE64"
-          export BUDRISE_KEYSTORE_PATH="$RUNNER_TEMP/budrise.jks"
-          trap 'rm -f "$BUDRISE_KEYSTORE_PATH"' EXIT
-          printf '%s' "$BUDRISE_KEYSTORE_BASE64" | base64 -d > "$BUDRISE_KEYSTORE_PATH"
+          test -n "$PAIRAURA_KEYSTORE_BASE64"
+          export PAIRAURA_KEYSTORE_PATH="$RUNNER_TEMP/pairaura.jks"
+          trap 'rm -f "$PAIRAURA_KEYSTORE_PATH"' EXIT
+          printf '%s' "$PAIRAURA_KEYSTORE_BASE64" | base64 -d > "$PAIRAURA_KEYSTORE_PATH"
           gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
           apk=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-          cp "$apk" "Budrise-Duo-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "Budrise-Duo-${GITHUB_REF_NAME}.apk" --verify-tag --draft --title "Budrise Duo ${GITHUB_REF_NAME}" --notes "Draft: publish only after physical Android 16/17 device testing."
+          cp "$apk" "PairAura-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "PairAura-${GITHUB_REF_NAME}.apk" --verify-tag --draft --title "PairAura ${GITHUB_REF_NAME}" --notes "Draft: publish only after physical Android 16/17 device testing."
