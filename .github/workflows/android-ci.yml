@@ -44,7 +44,7 @@ jobs:
             py="$RUNNER_TEMP/pairaura-art/bin/python"
             "$py" -m pip install Pillow==11.3.0
           fi
-          "$py" -c 'from PIL import Image; from pathlib import Path; dest=Path("app/src/main/assets"); dest.mkdir(parents=True,exist_ok=True); [Image.open("artwork/"+name+".webp").save(dest/(name+".png")) for name in ("earbuds","watch")]'
+          "$py" artwork/prepare.py
       - name: Compile and lint
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Print lint diagnostics
@@ -80,22 +80,22 @@ jobs:
           unzip -t "$apk"
           unzip -l "$apk" | grep 'assets/earbuds.png'
           unzip -l "$apk" | grep 'assets/watch.png'
-          cp "$apk" PairAura-v1.0.0.apk
-          sha256sum PairAura-v1.0.0.apk > PairAura-v1.0.0.apk.sha256
+          cp "$apk" PairAura-v1.0.1.apk
+          sha256sum PairAura-v1.0.1.apk > PairAura-v1.0.1.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: PairAura-v1.0.0
+          name: PairAura-v1.0.1
           path: |
-            PairAura-v1.0.0.apk
-            PairAura-v1.0.0.apk.sha256
-      - name: Publish first phone-test prerelease
+            PairAura-v1.0.1.apk
+            PairAura-v1.0.1.apk.sha256
+      - name: Publish corrected phone-test prerelease
         if: github.ref == 'refs/heads/pairaura'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            echo 'v1.0.0 already exists; refusing to overwrite.'
+          if gh release view v1.0.1 >/dev/null 2>&1; then
+            echo 'v1.0.1 already exists; refusing to overwrite.'
             exit 0
           fi
-          gh release create v1.0.0 PairAura-v1.0.0.apk PairAura-v1.0.0.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "PairAura v1.0.0 — Phone test" --notes "Initial Android 16+ device-testing build. Approved earbuds + watch icon, selected-device-only popup rules and animated entry/exit. User-supplied device images are bundled as resized PNGs. Java/native Material 3 UI, not full Compose Expressive migration. Physical Bluetooth and overlay behavior has not been verified. $SIGNING_NOTE"
+          gh release create v1.0.1 PairAura-v1.0.1.apk PairAura-v1.0.1.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "PairAura v1.0.1 — Phone test" --notes "Corrected Android 16+ phone-test build. Compose Material 3 dashboard with three tabs, half-height connection sheet, DayPick-inspired slide animation, transparent resized device PNGs, custom artwork, strict selected-device allowlist. Physical Bluetooth and overlay behavior still requires phone testing. $SIGNING_NOTE"

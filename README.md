@@ -1,14 +1,8 @@
 # PairAura
-**Make connections yours.** Native Android 16+ • v1.0.0 phone-test candidate.
+Version 1.0.1 — phone-test correction.
 
-![Approved earbuds and smartwatch icon](design/approved-icon.svg)
+The original approved earbuds + smartwatch icon and app ID remain unchanged. The UI now uses Kotlin/Jetpack Compose with stable Material 3 1.4.0, animated Home / Popups / Settings navigation and device management from Home. Connection overlays remain a native foreground-service window, default 50% usable screen height. DayPick-inspired 550 ms entry, 450 ms exit, 350 ms page transitions. Selected bonded-device identity only; no automatic name matching. No fabricated battery data. Configurable popup height, position, theme, radius, timeout, disconnect and Bluetooth-off alerts, custom image picker and previews.
 
-This branch is a fresh implementation using native Java/Material 3 UI. Full Compose/Material 3 Expressive migration and physical-device verification are not yet complete.
-
-PairAura starts with an empty device allowlist. Explicitly add a paired device in Devices; unselected devices do not trigger popups. The original concept uses a 380 ms entry and 250 ms exit, with reduced motion and queue filtering.
-
-The two supplied device images are resized to 192 px for the test build, stored as verified WebP files and converted to PNG by CI. The full-size source files can be substituted in a later build.
-
-Application ID: dev.pairaura.app. The workflow only publishes the first v1.0.0 as a clearly labeled prerelease after compilation, unit tests, lint, APK signature checks and bundled-art checks pass. If no release keystore is configured, this is debug-signed; future updates may require uninstalling it. Real phone testing is pending.
+The CI artwork script creates RGBA transparent PNGs from the previously bundled resized user photos. Full-resolution replacements and visual inspection on hardware remain desirable. Stable Material 3 is used rather than an unstable Expressive dependency; expressive styling is custom. Real-device tests are pending. Debug signed test builds may need uninstall before a new install.
 
 [Releases](https://github.com/beingshahariar/Budrise-Duo/releases)
