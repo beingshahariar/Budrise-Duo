@@ -1,2 +1,3 @@
-a67f5c976f5c5c3ba04d25171935155e0f0a082aff06e7cc33f9c808818eb7ee  earbuds.png
-1c6cf67b8fba10e186b0501f5d65adba2b6d2d389ae1036bd1a3f28cef54d3d1  watch.png
+# Current approved source checksums are maintained in artwork/SHA256SUMS.
+# Run from repository root: sha256sum -c artwork/SHA256SUMS
+# Historical original-APK checksums remain in Git history.

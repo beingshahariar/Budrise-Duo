@@ -1,0 +1,28 @@
+# Changelog
+
+## [1.0.6](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.6)
+- Selected #3 Bluetooth-link adaptive vector launcher and matching monochrome glyph.
+- Native 905 × 1028 earbuds popup crop; original 1254 × 1254 source retained. Watch and custom-photo framing unchanged.
+
+## [1.0.5](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.5)
+- Larger popup image area, four-second default replacing the old three-second option.
+- Connected/Disconnected status and Bluetooth on/off footer for watches; earbuds battery on connect and Bluetooth off on disconnect.
+- Preserve queued disconnect events around adapter power-off.
+
+## [1.0.4](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.4)
+- Selected high-resolution earbuds/watch artwork and premium orbit launcher (subsequently replaced in 1.0.6).
+- Regular GitHub release and direct APK link.
+
+## [1.0.3](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.3)
+- Bottom-edge insets, 30% height option, red disconnect tint, whole-sheet swipe and watch Dismiss footer.
+
+## [1.0.2](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.2)
+- Earbuds-only supported battery readings, standard BLE fallback, device artwork and settings improvements.
+
+## [1.0.1](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.1)
+- Compose dashboard, three tabs, custom pictures, animated half-height popup.
+
+## [1.0.0](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.0)
+- Initial selected-device popup phone-test build.
+
+All entries describe published builds; physical device acceptance remains distinct from CI verification.

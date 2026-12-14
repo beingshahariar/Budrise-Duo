@@ -1,15 +1,24 @@
-# Release acceptance — physical Android 16 and 17 devices
+# Testing · v1.0.6
 
-- [ ] Clean installation; permission onboarding and denial recovery
-- [ ] Earbuds connect/disconnect, exact original art and correct status
-- [ ] Watch connect/disconnect, exact original art and correct status
-- [ ] No duplicate popup on repeated Bluetooth broadcasts or simultaneous devices
-- [ ] Battery unknown handled without made-up values
-- [ ] Bluetooth off/on, reconnect, reboot, background listener and overlay permissions
-- [ ] Light, dark, dynamic colors, font scale, reduced motion, rotation and edge-to-edge
-- [ ] Launcher adaptive and monochrome icons under different masks
-- [ ] Unit tests, lint and release build pass; verify APK signature
-- [ ] Existing APK update only if signing identity matches and versionCode increases
-- [ ] Download APK from GitHub release v1.0.0 and install on target device
+## Verified by GitHub Actions
 
-None of these runtime checks has been executed.
+- [x] Compile, debug unit tests and Android lint.
+- [x] APK assembly, signature and ZIP integrity.
+- [x] Approved source artwork SHA-256 and packaged original PNGs plus native earbuds popup crop.
+- [x] Published release with APK and SHA-256 asset.
+
+Evidence: [v1.0.6 build](https://github.com/beingshahariar/Budrise-Duo/actions/runs/49353206679) · [release v1.0.6](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.6). 
+
+## Physical Android 16+ checklist (not independently verified)
+
+- [ ] Clean install and update with matching signing identity; permission denial/recovery.
+- [ ] Only explicitly selected Bluetooth devices trigger automatic popups.
+- [ ] ICE PRIME: actual battery when reported; unknown when unavailable; larger image with no clipping.
+- [ ] IMIKI HOLO 2: correct connected/disconnected status, no battery, proper footer and unchanged artwork.
+- [ ] Bluetooth adapter off/on, rapid reconnect, queued events, reboot and background listener.
+- [ ] Whole-sheet swipe, 4-second timeout, manual mode, all popup heights, top/bottom positioning.
+- [ ] Dynamic/light/dark/AMOLED, large fonts, rotation, reduced motion and system navigation insets.
+- [ ] Full-color and themed adaptive launcher under different masks.
+- [ ] [Download latest APK](https://github.com/beingshahariar/Budrise-Duo/releases/latest) and install on a supported device.
+
+Record Android version, device model, PairAura version, expected/actual behavior and reproducible steps. Do not include Bluetooth MAC addresses or other personal identifiers in public reports.

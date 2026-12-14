@@ -1,12 +1,16 @@
 name: PairAura Android CI and phone-test release
 on:
   push:
-    branches: [pairaura]
+    branches: [main, pairaura]
+    paths-ignore:
+      - '**/*.md'
+      - 'design/**'
+      - '.github/ISSUE_TEMPLATE/**'
   workflow_dispatch:
 permissions:
   contents: write
 concurrency:
-  group: pairaura-test-build
+  group: pairaura-test-build-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
@@ -20,6 +24,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Read app version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(sed -nE "s/^[[:space:]]*versionName '([0-9]+\.[0-9]+\.[0-9]+)'[[:space:]]*$/\1/p" app/build.gradle)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "APK_NAME=PairAura-v$version.apk" >> "$GITHUB_ENV"
       - name: Android SDK
         shell: bash
         run: |
@@ -83,22 +95,23 @@ jobs:
           unzip -p "$apk" assets/earbuds_popup.png | cmp - app/src/main/assets/earbuds_popup.png
           unzip -p "$apk" assets/earbuds.png | cmp - app/src/main/assets/earbuds.png
           unzip -p "$apk" assets/watch.png | cmp - app/src/main/assets/watch.png
-          cp "$apk" PairAura-v1.0.6.apk
-          sha256sum PairAura-v1.0.6.apk > PairAura-v1.0.6.apk.sha256
+          cp "$apk" "$APK_NAME"
+          sha256sum "$APK_NAME" > "$APK_NAME.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: PairAura-v1.0.6
+          name: PairAura-v${{ env.APP_VERSION }}
           path: |
-            PairAura-v1.0.6.apk
-            PairAura-v1.0.6.apk.sha256
+            ${{ env.APK_NAME }}
+            ${{ env.APK_NAME }}.sha256
       - name: Publish downloadable release
         if: github.ref == 'refs/heads/pairaura'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.0.6 >/dev/null 2>&1; then
-            echo 'v1.0.6 already exists; refusing to overwrite.'
+          tag="v$APP_VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already exists; refusing to overwrite."
             exit 0
           fi
-          gh release create v1.0.6 PairAura-v1.0.6.apk PairAura-v1.0.6.apk.sha256 --target "$GITHUB_SHA" --latest --title "PairAura v1.0.6" --notes "Android 16+ phone-test build. Selected concept 3 Bluetooth link vector adaptive launcher, including themed monochrome version. Earbuds popup uses a native-pixel transparent-margin crop for a larger appearance, original full-resolution asset retained. Watch display, four-second timer, connection labels and battery behavior unchanged. Android 16+. Build and lint verified by CI; real-device testing remains the user's acceptance step. $SIGNING_NOTE"
+          gh release create "$tag" "$APK_NAME" "$APK_NAME.sha256" --target "$GITHUB_SHA" --latest --title "PairAura $tag" --notes "Android 16+ phone-test build. See [CHANGELOG.md](https://github.com/beingshahariar/Budrise-Duo/blob/$GITHUB_SHA/CHANGELOG.md) for version details. Compilation, unit tests, lint, artwork integrity and APK signature verified by CI. Physical device acceptance remains separate. $SIGNING_NOTE"

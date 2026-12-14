@@ -1,23 +1,46 @@
+<div align="center">
+<img src="design/approved-icon.svg" width="112" alt="PairAura Bluetooth-link icon">
+
 # PairAura
 
-Native Android 16+ Bluetooth connection cards for your selected devices.
+**Your devices. Connected, at a glance.**
 
-## Download
-**[Download PairAura v1.0.6 APK](https://github.com/beingshahariar/Budrise-Duo/releases/download/v1.0.6/PairAura-v1.0.6.apk)** · [All releases](https://github.com/beingshahariar/Budrise-Duo/releases)
+Native Android connection popups for your selected earbuds and smartwatch.
 
-## v1.0.6
-- Selected concept 3: clean navy/cyan Bluetooth-link adaptive vector icon with matching monochrome glyph.
-- Earbuds default popup removes transparent margins (native 905 × 1028 crop; no resizing). The original 1254 × 1254 source is preserved; watch and custom photos retain their framing.
-- Existing functionality unchanged.
+[![Latest release](https://img.shields.io/github/v/release/beingshahariar/Budrise-Duo?label=Release)](https://github.com/beingshahariar/Budrise-Duo/releases/latest)
+[![Android 16+](https://img.shields.io/badge/Android-16%2B-3DDC84)](https://github.com/beingshahariar/Budrise-Duo/releases/latest)
+[![Android CI](https://github.com/beingshahariar/Budrise-Duo/actions/workflows/android-ci.yml/badge.svg?branch=pairaura)](https://github.com/beingshahariar/Budrise-Duo/actions/workflows/android-ci.yml)
 
-## v1.0.5
-- Larger popup product image area with original 1254 × 1254 PNGs unchanged and filtered FIT_CENTER scaling.
-- Four-second default; existing three-second preferences are interpreted as four seconds. Other existing choices are preserved.
-- Watch status is Connected or Disconnected even on adapter power-off. Footer: Bluetooth on when connected and Bluetooth off when disconnected (device connection label, not a switch for the phone radio). Footer remains tappable to dismiss. Earbuds retain real battery readings on connect and show Bluetooth off below Disconnected on disconnect.
+**[Download latest APK](https://github.com/beingshahariar/Budrise-Duo/releases/latest)** · [v1.0.6 direct APK](https://github.com/beingshahariar/Budrise-Duo/releases/download/v1.0.6/PairAura-v1.0.6.apk) · [All releases](https://github.com/beingshahariar/Budrise-Duo/releases)
+</div>
 
-- The exact three selected 1254 × 1254 WebP uploads are checked by SHA-256; device images are converted losslessly from their decoded pixels to transparent PNG without resizing or background removal.
-- The chosen premium orbit icon is used for the full-color adaptive launcher. The existing monochrome icon remains for Android themed icons.
-- All v1.0.3 functionality retained: selected-device-only popups, actual supported earbuds battery readings, watch Dismiss, red disconnect styling, whole-sheet swipe and adjustable popup height, animated Home / Popups / Settings, custom pictures and dynamic colors.
-- CI validates compilation, lint, tests, signing and included PNGs before publishing. Physical device behavior still needs user acceptance testing. Debug-signed updates may require reinstall if the signing key differs.
+## Features
 
-[Previous version v1.0.3](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.3)
+- Connection cards for explicitly selected Bluetooth devices, with a four-second default timeout, adjustable height, whole-sheet swipe and animated dismissal.
+- Real reported earbuds battery percentage when supported; no invented readings. Smartwatch shows connection state only.
+- Connected and disconnected color accents; Bluetooth on/off footer for watches and Bluetooth off on earbuds disconnect.
+- Material 3 Compose dashboard (Home, Popups, Settings), dynamic colors, light/dark/AMOLED modes and adaptive/themed launcher icon.
+- High-resolution transparent artwork for ICE PRIME and IMIKI HOLO 2, plus custom device pictures. Earbuds popup uses a native-pixel crop for larger display.
+
+## Install & setup
+
+1. Open the [latest release](https://github.com/beingshahariar/Budrise-Duo/releases/latest), download the APK and install on Android 16 (API 36) or later.
+2. Pair your devices in Android Bluetooth settings.
+3. Open PairAura; grant Nearby devices and Display over other apps permissions. Enable notifications if needed.
+4. Add and classify only the devices you want, enable the listener, then use Popups to preview and customize.
+
+These are phone-test builds, not Play Store distributions. Current v1.0.6 is debug-signed; updates may require reinstall if signing identities differ. Uninstalling removes local settings. Use the checksum asset for integrity verification.
+
+## v1.0.6 highlights
+
+Selected concept #3 navy/cyan Bluetooth-link vector icon, matching monochrome themed icon, and larger earbuds popup artwork without resampling. Watch framing and v1.0.5 behavior retained.
+
+[Changelog](CHANGELOG.md) · [Design](DESIGN.md) · [Testing](TESTING.md) · [Build guide](BUILDING.md) · [Report a bug](https://github.com/beingshahariar/Budrise-Duo/issues/new/choose)
+
+## Build & verification
+
+Java 17, Gradle 8.13, Android SDK 36, AGP 8.13.2, Kotlin 2.2.10 and Compose Material 3. See [BUILDING.md](BUILDING.md) for reproducible commands and release policy.
+
+The [v1.0.6 build](https://github.com/beingshahariar/Budrise-Duo/actions/runs/49353206679) passed CI checks, APK signature and packaged artwork verification. Physical-device behavior is not established by CI alone. See [acceptance checks](PAIRAURA-ACCEPTANCE.md).
+
+The historical repository URL remains Budrise-Duo; the current app is PairAura (`dev.pairaura.app`). Product names identify supported example artwork and do not imply affiliation.

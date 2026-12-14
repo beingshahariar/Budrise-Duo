@@ -4,3 +4,8 @@ local.properties
 *.jks
 *.keystore
 .idea/
+app/src/main/assets/earbuds.png
+app/src/main/assets/watch.png
+app/src/main/assets/earbuds_popup.png
+PairAura-v*.apk
+PairAura-v*.apk.sha256
