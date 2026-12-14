@@ -10,7 +10,7 @@ Native Android 16+ Bluetooth connection cards for your selected devices.
 ## v1.0.5
 - Larger popup product image area with original 1254 × 1254 PNGs unchanged and filtered FIT_CENTER scaling.
 - Four-second default; existing three-second preferences are interpreted as four seconds. Other existing choices are preserved.
-- Watch status is Connected or Disconnected even on adapter power-off. Footer: Bluetooth on when connected and Bluetooth off when disconnected (device connection label, not a switch for the phone radio). Footer remains tappable to dismiss. Earbuds battery and disconnect footer unchanged.
+- Watch status is Connected or Disconnected even on adapter power-off. Footer: Bluetooth on when connected and Bluetooth off when disconnected (device connection label, not a switch for the phone radio). Footer remains tappable to dismiss. Earbuds retain real battery readings on connect and show Bluetooth off below Disconnected on disconnect.
 
 - The exact three selected 1254 × 1254 WebP uploads are checked by SHA-256; device images are converted losslessly from their decoded pixels to transparent PNG without resizing or background removal.
 - The chosen premium orbit icon is used for the full-color adaptive launcher. The existing monochrome icon remains for Android themed icons.
