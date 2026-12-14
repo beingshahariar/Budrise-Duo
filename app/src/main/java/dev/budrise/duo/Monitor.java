@@ -15,7 +15,7 @@ public class Monitor extends Service {
  
  private final ArrayDeque<Event> queue=new ArrayDeque<>();
  private final Handler handler=new Handler(Looper.getMainLooper());
- private View overlay; private Event visibleEvent; private Runnable timeout; private boolean registered, exiting, destroyed; private final SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&key.startsWith("kind_"))handler.post(()->{queue.removeIf(e->!eligible(e));if(visibleEvent!=null&&!eligible(visibleEvent))dismiss();});};
+ private View overlay; private Event visibleEvent; private Runnable timeout; private boolean registered, exiting, destroyed; private final SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&(key.startsWith("kind_")||key.startsWith("popup_")))handler.post(()->{queue.removeIf(e->!eligible(e));if(visibleEvent!=null&&!eligible(visibleEvent))dismiss();});};
  private record Event(String kind,String name,String address,boolean connected,boolean preview){}
  private static final String BATTERY="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED";
  private final BroadcastReceiver receiver=new BroadcastReceiver(){
@@ -55,7 +55,7 @@ public class Monitor extends Service {
   if(i!=null&&"preview".equals(i.getAction())){String k=i.getStringExtra("kind");if(k!=null)enqueue(new Event(k,Prefs.title(k),"",true,true));}
   return Prefs.p(this).getBoolean("enabled",false)?START_STICKY:START_NOT_STICKY;
  }
- private boolean eligible(Event e){return e.preview||Prefs.allowed(this)&&Prefs.registered(this,e.address,e.kind)&&Prefs.p(this).getBoolean("popup_"+e.address,true);}
+ private boolean eligible(Event e){return e.preview||Prefs.allowed(this)&&Prefs.registered(this,e.address,e.kind)&&Prefs.p(this).getBoolean("popup_"+e.address,true)&&(e.connected||Prefs.p(this).getBoolean("disconnect",true));}
  private void enqueue(Event e){if(destroyed||!eligible(e)||!Settings.canDrawOverlays(this))return;if(queue.size()>=8)queue.removeFirst();queue.addLast(e);if(overlay==null)next();}
  private void next(){
   if(destroyed||overlay!=null||!Settings.canDrawOverlays(this))return;

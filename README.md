@@ -1,8 +1,14 @@
 # PairAura
-**Make connections yours.** Android 16+ • version 1.0.0 • development branch.
+**Make connections yours.** Native Android 16+ • v1.0.0 phone-test candidate.
 
-PairAura starts with an empty device allowlist. In Devices, explicitly add a paired device; no automatic name matching. Unselected devices are ignored before any connection popup, and queued events are rechecked before display. Manual previews are separate from Bluetooth events.
+![Approved earbuds and smartwatch icon](design/approved-icon.svg)
 
-This is a native Java/Material 3 implementation based on the earlier fresh development scaffold, not a completed Compose/Material 3 Expressive rewrite. Entry 380 ms, exit 250 ms, auto-dismiss after entry, exit before overlay removal, reduced motion. UI and physical device testing remain pending.
+This branch is a fresh implementation using native Java/Material 3 UI. Full Compose/Material 3 Expressive migration and physical-device verification are not yet complete.
 
-Application ID: dev.pairaura.app. Original supplied artwork still needs bundling. CI builds debug APKs and reports lint. A signed v1.0.0 release is not available yet. Do not label this as a completed app until build, artwork, signing and phone tests pass.
+PairAura starts with an empty device allowlist. Explicitly add a paired device in Devices; unselected devices do not trigger popups. The original concept uses a 380 ms entry and 250 ms exit, with reduced motion and queue filtering.
+
+The two supplied device images are resized to 192 px for the test build, stored as verified WebP files and converted to PNG by CI. The full-size source files can be substituted in a later build.
+
+Application ID: dev.pairaura.app. The workflow only publishes the first v1.0.0 as a clearly labeled prerelease after compilation, unit tests, lint, APK signature checks and bundled-art checks pass. If no release keystore is configured, this is debug-signed; future updates may require uninstalling it. Real phone testing is pending.
+
+[Releases](https://github.com/beingshahariar/Budrise-Duo/releases)

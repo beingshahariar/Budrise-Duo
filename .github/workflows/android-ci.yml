@@ -1,11 +1,13 @@
-name: Android CI and release
+name: PairAura Android CI and phone-test release
 on:
   push:
     branches: [pairaura]
-    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: pairaura-test-build
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,8 +34,22 @@ jobs:
           yes | "$manager" --sdk_root="$sdk" --licenses >/dev/null
           set -o pipefail
           "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0"
+      - name: Prepare supplied product artwork
+        run: |
+          set -euo pipefail
+          sha256sum -c artwork/SHA256SUMS
+          py=python3
+          if ! python3 -c 'import PIL'; then
+            python3 -m venv "$RUNNER_TEMP/pairaura-art"
+            py="$RUNNER_TEMP/pairaura-art/bin/python"
+            "$py" -m pip install Pillow==11.3.0
+          fi
+          "$py" -c 'from PIL import Image; from pathlib import Path; dest=Path("app/src/main/assets"); dest.mkdir(parents=True,exist_ok=True); [Image.open("artwork/"+name+".webp").save(dest/(name+".png")) for name in ("earbuds","watch")]'
       - name: Compile and lint
         run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Print lint diagnostics
+        if: always()
+        run: find app/build -name 'lint-results-debug.txt' -exec cat {} +
       - name: Upload lint diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,32 +57,45 @@ jobs:
           name: pairaura-lint
           path: app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
-      - name: Print lint diagnostics
-        if: failure()
-        run: find app/build -name 'lint-results-debug.txt' -exec cat {} \\;
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PairAura-v1.0.0-development
-          path: app/build/outputs/apk/debug/*.apk
-      - name: Verify original artwork
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: cd app/src/main/assets && sha256sum -c ../../../../ASSET-SHA256.txt
-      - name: Signed release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Prepare installable APK
         env:
           PAIRAURA_KEYSTORE_BASE64: ${{ secrets.PAIRAURA_KEYSTORE_BASE64 }}
           PAIRAURA_STORE_PASSWORD: ${{ secrets.PAIRAURA_STORE_PASSWORD }}
           PAIRAURA_KEY_ALIAS: ${{ secrets.PAIRAURA_KEY_ALIAS }}
           PAIRAURA_KEY_PASSWORD: ${{ secrets.PAIRAURA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "$PAIRAURA_KEYSTORE_BASE64" ]; then
+            export PAIRAURA_KEYSTORE_PATH="$RUNNER_TEMP/pairaura.jks"
+            trap 'rm -f "$PAIRAURA_KEYSTORE_PATH"' EXIT
+            printf '%s' "$PAIRAURA_KEYSTORE_BASE64" | base64 -d > "$PAIRAURA_KEYSTORE_PATH"
+            gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
+            apk=app/build/outputs/apk/release/app-release.apk
+            echo "SIGNING_NOTE=Persistent release signing configured." >> "$GITHUB_ENV"
+          else
+            apk=app/build/outputs/apk/debug/app-debug.apk
+            echo "SIGNING_NOTE=Debug-signed phone test build; later signed updates may require uninstalling this build." >> "$GITHUB_ENV"
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          unzip -t "$apk"
+          unzip -l "$apk" | grep 'assets/earbuds.png'
+          unzip -l "$apk" | grep 'assets/watch.png'
+          cp "$apk" PairAura-v1.0.0.apk
+          sha256sum PairAura-v1.0.0.apk > PairAura-v1.0.0.apk.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PairAura-v1.0.0
+          path: |
+            PairAura-v1.0.0.apk
+            PairAura-v1.0.0.apk.sha256
+      - name: Publish first phone-test prerelease
+        if: github.ref == 'refs/heads/pairaura'
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test -n "$PAIRAURA_KEYSTORE_BASE64"
-          export PAIRAURA_KEYSTORE_PATH="$RUNNER_TEMP/pairaura.jks"
-          trap 'rm -f "$PAIRAURA_KEYSTORE_PATH"' EXIT
-          printf '%s' "$PAIRAURA_KEYSTORE_BASE64" | base64 -d > "$PAIRAURA_KEYSTORE_PATH"
-          gradle --no-daemon testReleaseUnitTest lintRelease assembleRelease
-          apk=app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
-          cp "$apk" "PairAura-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "PairAura-${GITHUB_REF_NAME}.apk" --verify-tag --draft --title "PairAura ${GITHUB_REF_NAME}" --notes "Draft: publish only after physical Android 16/17 device testing."
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            echo 'v1.0.0 already exists; refusing to overwrite.'
+            exit 0
+          fi
+          gh release create v1.0.0 PairAura-v1.0.0.apk PairAura-v1.0.0.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "PairAura v1.0.0 — Phone test" --notes "Initial Android 16+ device-testing build. Approved earbuds + watch icon, selected-device-only popup rules and animated entry/exit. User-supplied device images are bundled as resized PNGs. Java/native Material 3 UI, not full Compose Expressive migration. Physical Bluetooth and overlay behavior has not been verified. $SIGNING_NOTE"
