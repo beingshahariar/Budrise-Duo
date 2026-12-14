@@ -1,0 +1,52 @@
+package dev.budrise.duo;
+import android.Manifest;
+import android.app.*;
+import android.bluetooth.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.*;
+import android.widget.*;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import java.util.*;
+
+public class MainActivity extends AppCompatActivity {
+ private LinearLayout page; private int tab=0;
+ @Override public void onCreate(Bundle b){super.onCreate(b);render();}
+ @Override public void onResume(){super.onResume();render();}
+ private void render(){
+  LinearLayout root=Ui.col(this);root.setBackgroundColor(Ui.bg(this));
+  ViewCompat.setOnApplyWindowInsetsListener(root,(v,i)->{androidx.core.graphics.Insets x=i.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());v.setPadding(x.left,x.top,x.right,x.bottom);return i;});
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);page=Ui.col(this);page.setPadding(Ui.dp(this,20),Ui.dp(this,16),Ui.dp(this,20),Ui.dp(this,20));scroll.addView(page);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+  LinearLayout nav=new LinearLayout(this);nav.setPadding(Ui.dp(this,10),Ui.dp(this,8),Ui.dp(this,10),Ui.dp(this,8));
+  String[] tabs={"Home","Popups","Settings"};for(int j=0;j<3;j++){final int index=j;TextView a=Ui.text(this,tabs[j],15,true);a.setGravity(Gravity.CENTER);a.setMinHeight(Ui.dp(this,52));if(tab==j)a.setBackground(Ui.shape(Ui.surface(this),24,this));a.setOnClickListener(v->{tab=index;render();});nav.addView(a,new LinearLayout.LayoutParams(0,-2,1));}root.addView(nav);setContentView(root);
+  page.addView(Ui.text(this,tab==0?"Budrise Duo":tabs[tab],32,true));Ui.gap(page,8);
+  if(tab==0)home();else if(tab==1)popups();else settings();
+ }
+ private void add(LinearLayout v){Ui.gap(page,12);page.addView(v);}
+ private void home(){
+  page.addView(Ui.text(this,"Your devices · Offline",15,false));
+  LinearLayout s=Ui.card(this);s.addView(Ui.text(this,Monitor.running?"● Device listener active":"Device listener paused",18,true));Ui.gap(s,10);s.addView(Ui.action(this,Monitor.running?"Stop listener":"Enable listener",()->{if(Monitor.running){Prefs.p(this).edit().putBoolean("enabled",false).apply();stopService(new Intent(this,Monitor.class));}else startMonitor();render();}));add(s);
+  for(String k:new String[]{"earbuds","watch"}){LinearLayout d=Ui.card(this);d.addView(Ui.text(this,Prefs.title(k),22,true));d.addView(Ui.art(this,k,130));String status="Connection not observed";int b=-1;
+   if(Prefs.allowed(this))try{BluetoothManager m=getSystemService(BluetoothManager.class);if(m.getAdapter()!=null)for(BluetoothDevice dev:m.getAdapter().getBondedDevices())if(k.equals(Prefs.kind(this,dev))){status=Monitor.states.getOrDefault(dev.getAddress(),"Paired · status unknown");b=Monitor.batteries.getOrDefault(dev.getAddress(),-1);break;}}catch(SecurityException ignored){}
+   d.addView(Ui.text(this,status,15,false));d.addView(Ui.text(this,Prefs.battery(b),15,false));add(d);}
+  Ui.gap(page,14);page.addView(Ui.action(this,"Manage paired devices",this::devices));Ui.gap(page,10);page.addView(Ui.action(this,"Open Bluetooth settings",()->startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS))));
+ }
+ private boolean permission(){if(Prefs.allowed(this))return true;requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT},5);return false;}
+ private void startMonitor(){if(!permission())return;Prefs.p(this).edit().putBoolean("enabled",true).apply();try{startForegroundService(new Intent(this,Monitor.class));}catch(RuntimeException e){Prefs.p(this).edit().putBoolean("enabled",false).apply();Toast.makeText(this,"Could not start listener",0).show();}}
+ private void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
+ private void preview(String k){if(!Settings.canDrawOverlays(this)){overlay();return;}if(!Monitor.running){startMonitor();Toast.makeText(this,"Listener starting. Tap preview again.",0).show();return;}startService(new Intent(this,Monitor.class).setAction("preview").putExtra("kind",k));}
+ private void devices(){if(!permission())return;try{BluetoothAdapter a=getSystemService(BluetoothManager.class).getAdapter();if(a==null)return;List<BluetoothDevice> ds=new ArrayList<>(a.getBondedDevices());if(ds.isEmpty()){Toast.makeText(this,"Pair devices in Bluetooth settings first.",0).show();return;}String[] names=new String[ds.size()];for(int i=0;i<ds.size();i++)names[i]=Objects.toString(ds.get(i).getName(),"Unnamed device");new AlertDialog.Builder(this).setTitle("Paired devices").setItems(names,(d,i)->new AlertDialog.Builder(this).setTitle(names[i]).setItems(new String[]{"Earbuds","Watch","Ignore","Automatic"},(x,j)->{String[] kinds={"earbuds","watch","ignore",""};Prefs.p(this).edit().putString("kind_"+ds.get(i).getAddress(),kinds[j]).apply();render();}).show()).show();}catch(SecurityException ignored){}}
+ private void toggle(LinearLayout c,String label,String key,boolean def){Switch s=new Switch(this);s.setText(label);s.setTextColor(Ui.ink(this));s.setMinHeight(Ui.dp(this,48));s.setChecked(Prefs.p(this).getBoolean(key,def));s.setOnCheckedChangeListener((v,b)->Prefs.p(this).edit().putBoolean(key,b).apply());c.addView(s);}
+ private void popups(){LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Connection popups",20,true));toggle(c,"Disconnect alerts","disconnect",true);toggle(c,"Animations","motion",true);Ui.gap(c,8);c.addView(Ui.action(this,"Auto-dismiss · "+Prefs.p(this).getInt("duration",5)+"s",()->{int[] times={3,5,10,15,0};new AlertDialog.Builder(this).setTitle("Auto-dismiss").setItems(new String[]{"3 seconds","5 seconds","10 seconds","15 seconds","Manual"},(d,i)->{Prefs.p(this).edit().putInt("duration",times[i]).apply();render();}).show();}));Ui.gap(c,12);c.addView(Ui.action(this,"Preview earbuds",()->preview("earbuds")));Ui.gap(c,8);c.addView(Ui.action(this,"Preview smartwatch",()->preview("watch")));add(c);}
+ private void settings(){
+  LinearLayout c=Ui.card(this);c.addView(Ui.text(this,"Appearance",21,true));Ui.gap(c,8);c.addView(Ui.action(this,"Theme · "+Prefs.p(this).getString("theme","System"),()->{String[] modes={"System","Light","Dark","AMOLED"};new AlertDialog.Builder(this).setTitle("Appearance").setItems(modes,(d,i)->{Prefs.p(this).edit().putString("theme",modes[i]).apply();render();}).show();}));add(c);
+  LinearLayout s=Ui.card(this);s.addView(Ui.text(this,"System integration",21,true));Ui.gap(s,10);s.addView(Ui.action(this,Prefs.allowed(this)?"Nearby devices · Granted":"Grant nearby devices",this::permission));Ui.gap(s,8);s.addView(Ui.action(this,Settings.canDrawOverlays(this)?"Overlay · Granted":"Grant overlay permission",this::overlay));Ui.gap(s,8);s.addView(Ui.action(this,"Notification permission",()->requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},6)));toggle(s,"Start after reboot","boot",true);add(s);
+  LinearLayout a=Ui.card(this);a.addView(Ui.text(this,"Budrise Duo · 1.0.0",20,true));Ui.gap(a,10);a.addView(Ui.action(this,"GitHub releases",()->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/beingshahariar/Budrise-Duo/releases")))));add(a);
+ }
+ @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);render();}
+}

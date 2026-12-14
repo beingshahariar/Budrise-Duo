@@ -1,0 +1,1 @@
+Release requires exact original APK assets earbuds.png and watch.png. See ASSET-SHA256.txt. No substituted artwork is included.
