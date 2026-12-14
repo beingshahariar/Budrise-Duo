@@ -139,7 +139,7 @@ class AuraActivity: ComponentActivity() {
         Section("About"){
          Setting("GitHub repository","Source code"){open("https://github.com/beingshahariar/Budrise-Duo/tree/pairaura")}
          Setting("Check for updates","GitHub releases"){open("https://github.com/beingshahariar/Budrise-Duo/releases")}
-         Text("App version · 1.0.2",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
+         Text("App version · 1.0.3",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
         }
        }
       }
@@ -166,7 +166,7 @@ class AuraActivity: ComponentActivity() {
    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
     val bitmap=remember(d.address,d.kind,revision){Artwork.bitmap(this@AuraActivity,d.kind!!,d.address)}
     if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription=d.name,modifier=Modifier.size(94.dp),contentScale=ContentScale.Fit)else Icon(Icons.Filled.Notifications,d.name,modifier=Modifier.size(72.dp))
-    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(when(d.state){"Connected"->"● Connected";"Disconnected"->"○ Disconnected";else->d.state},style=MaterialTheme.typography.bodyMedium,color=if(d.state=="Connected")MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);if(d.state=="Connected"&&d.kind=="earbuds")Text(if(d.battery in 0..100)"Battery "+d.battery+"%" else "Battery unavailable",style=MaterialTheme.typography.bodySmall)}
+    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(when(d.state){"Connected"->"● Connected";"Disconnected"->"○ Disconnected";else->d.state},style=MaterialTheme.typography.bodyMedium,color=when(d.state){"Connected"->MaterialTheme.colorScheme.primary;"Disconnected"->MaterialTheme.colorScheme.error;else->MaterialTheme.colorScheme.onSurfaceVariant});if(d.state=="Connected"&&d.kind=="earbuds")Text(if(d.battery in 0..100)"Battery "+d.battery+"%" else "Battery unavailable",style=MaterialTheme.typography.bodySmall)}
     Text("›",style=MaterialTheme.typography.headlineSmall)
    }
   }
@@ -180,7 +180,7 @@ class AuraActivity: ComponentActivity() {
  @Composable private fun PopupOptions(revision:Int){key(revision){Section("Connection popups"){
   Choice("Auto-dismiss",prefs.getInt("duration",5).let{if(it==0)"Manual" else it.toString()},listOf("3","5","10","15","Manual")){update("duration",if(it=="Manual")0 else it.toInt())}
   Choice("Popup style",prefs.getString("popup_style","Expressive")?:"Expressive",listOf("Expressive","Minimal")){update("popup_style",it)}
-  Choice("Popup height",prefs.getInt("height",50).toString()+"%",listOf("35%","50%","60%","75%")){update("height",it.removeSuffix("%").toInt())}
+  Choice("Popup height",prefs.getInt("height",50).toString()+"%",listOf("30%","35%","50%","60%","75%")){update("height",it.removeSuffix("%").toInt())}
   Choice("Popup position",prefs.getString("position","Bottom")?:"Bottom",listOf("Bottom","Top")){update("position",it)}
   Choice("Popup appearance",prefs.getString("popup_theme","Follow app")?:"Follow app",listOf("Follow app","Light","Dark")){update("popup_theme",it)}
   Toggle("Disconnect alerts","Selected devices only",prefs.getBoolean("disconnect",true)){update("disconnect",it)}

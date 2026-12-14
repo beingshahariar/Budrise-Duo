@@ -11,18 +11,20 @@ final class BatteryProbe {
  private static final UUID LEVEL=UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb");
  private final Context context;private final Handler handler;private final BiConsumer<String,Integer> callback;
  private final Map<String,Read> active=new HashMap<>();
+ private final Map<String,Long> auxiliaryUntil=new HashMap<>();
  BatteryProbe(Context c,Handler h,BiConsumer<String,Integer> cb){context=c;handler=h;callback=cb;}
+ boolean ownsAuxiliaryTransport(String address,int transport){Long until=auxiliaryUntil.get(address);return transport==BluetoothDevice.TRANSPORT_LE&&until!=null&&until>=android.os.SystemClock.elapsedRealtime();}
  void read(BluetoothDevice d,String address){
   if(active.containsKey(address)||!Prefs.allowed(context)||!Prefs.registered(context,address,"earbuds"))return;
   try{
    int type=d.getType();if(type!=BluetoothDevice.DEVICE_TYPE_LE&&type!=BluetoothDevice.DEVICE_TYPE_DUAL)return;
-   Read r=new Read(address);active.put(address,r);
+   Read r=new Read(address);active.put(address,r);if(type==BluetoothDevice.DEVICE_TYPE_DUAL)auxiliaryUntil.put(address,android.os.SystemClock.elapsedRealtime()+8500);
    r.gatt=d.connectGatt(context,false,r,BluetoothDevice.TRANSPORT_LE);
    if(r.gatt==null){cancel(address);return;}handler.postDelayed(r.timeout,6500);
   }catch(SecurityException|IllegalArgumentException ex){cancel(address);}
  }
  void cancel(String address){Read r=active.remove(address);if(r!=null){handler.removeCallbacks(r.timeout);if(r.gatt!=null){try{r.gatt.close();}catch(SecurityException ignored){}}}}
- void cancelAll(){for(String a:new ArrayList<>(active.keySet()))cancel(a);}
+ void cancelAll(){for(String a:new ArrayList<>(active.keySet()))cancel(a);auxiliaryUntil.clear();}
  private final class Read extends BluetoothGattCallback {
   final String address;BluetoothGatt gatt;final Runnable timeout;
   Read(String a){address=a;timeout=()->cancel(address);}

@@ -43,9 +43,11 @@ public class Monitor extends Service {
    if(BATTERY.equals(action)){if("earbuds".equals(k)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);if(b>=0&&b<=100){battery(a,b);if(probe!=null)probe.cancel(a);}}return;}
    boolean connected=BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
    if(!connected&&!BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action))return;
+   int transport=i.getIntExtra("android.bluetooth.device.extra.TRANSPORT",0);
+   if("earbuds".equals(k)&&probe!=null&&probe.ownsAuxiliaryTransport(a,transport))return;
    String current=states.get(a); if((connected?"Connected":"Disconnected").equals(current))return;
    
-   states.put(a,connected?"Connected":"Disconnected"); if(!connected){batteries.remove(a);if(probe!=null)probe.cancel(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds")&&!batteries.containsKey(a))probe.read(d,a);},1200); }
+   states.put(a,connected?"Connected":"Disconnected"); if(!connected){if(probe!=null)probe.cancel(a);batteries.remove(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds")&&!batteries.containsKey(a))probe.read(d,a);},1200); }
    if((connected||Prefs.p(c).getBoolean("disconnect",true))&&Prefs.p(c).getBoolean("popup_"+a,true))enqueue(new Event(k,n,a,connected,false,false));
   }
  };
@@ -69,7 +71,7 @@ public class Monitor extends Service {
   if(destroyed||value<0||value>100||!Prefs.registered(this,address,"earbuds"))return;
   if("Disconnected".equals(states.get(address)))return;
   batteries.put(address,value);
-  if(visibleEvent!=null&&visibleEvent.address.equals(address)&&visibleEvent.connected&&"earbuds".equals(visibleEvent.kind)&&overlay!=null){android.widget.TextView b=overlay.findViewWithTag("battery");if(b!=null)b.setText("Battery "+value+"%");}
+  if(visibleEvent!=null&&visibleEvent.address.equals(address)&&visibleEvent.connected&&"earbuds".equals(visibleEvent.kind)&&overlay!=null){android.widget.TextView b=overlay.findViewWithTag("battery");if(b!=null)b.setText(PopupPolicy.batteryLabel(value));}
  }
  private boolean eligible(Event e){return e.preview||Prefs.allowed(this)&&Prefs.registered(this,e.address,e.kind)&&Prefs.p(this).getBoolean("popup_"+e.address,true)&&(e.off?Prefs.p(this).getBoolean("bluetooth_off",true):e.connected||Prefs.p(this).getBoolean("disconnect",true));}
  private void enqueue(Event e){if(destroyed||!eligible(e)||!Settings.canDrawOverlays(this))return;if(queue.size()>=8)queue.removeFirst();queue.addLast(e);if(overlay==null)next();}
@@ -78,12 +80,18 @@ public class Monitor extends Service {
   while(!queue.isEmpty()&&!eligible(queue.peekFirst()))queue.removeFirst(); if(queue.isEmpty())return;
   Event e=queue.removeFirst();
   WindowManager wm=getSystemService(WindowManager.class);
-  View card=Ui.popup(this,e.kind,e.name,e.address,e.connected,batteries.getOrDefault(e.address,-1),e.preview,e.off,this::dismiss,()->pauseDismiss(),()->{if(overlay!=null)scheduleDismiss(overlay);});
   WindowMetrics metrics=wm.getCurrentWindowMetrics();android.graphics.Insets bars=metrics.getWindowInsets().getInsetsIgnoringVisibility(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
-  int usable=metrics.getBounds().height()-bars.top-bars.bottom;
-  int percent=Math.max(35,Math.min(75,Prefs.p(this).getInt("height",50)));
-  WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,Math.max(1,usable*percent/100),WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,android.graphics.PixelFormat.TRANSLUCENT);
-  boolean top="Top".equals(Prefs.p(this).getString("position","Bottom"));lp.gravity=top?Gravity.TOP:Gravity.BOTTOM;lp.y=0;
+  int usable=Math.max(1,metrics.getBounds().height()-bars.top-bars.bottom);
+  int percent=PopupPolicy.heightPercent(Prefs.p(this).getInt("height",50));
+  boolean top="Top".equals(Prefs.p(this).getString("position","Bottom"));
+  int edgeInset=top?bars.top:bars.bottom;
+  int height=PopupPolicy.windowHeight(usable,percent,edgeInset);
+  View card=Ui.popup(this,e.kind,e.name,e.address,e.connected,batteries.getOrDefault(e.address,-1),e.preview,e.off,top,edgeInset,usable*percent/100,this::dismiss,()->pauseDismiss(),()->{if(overlay!=null)scheduleDismiss(overlay);});
+  WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,android.graphics.PixelFormat.TRANSLUCENT);
+  // Let the surface extend behind the transparent navigation bar, but inset its interactive content.
+  lp.setFitInsetsTypes(WindowInsets.Type.displayCutout()|(top?WindowInsets.Type.navigationBars():WindowInsets.Type.statusBars()));
+  lp.gravity=top?Gravity.TOP:Gravity.BOTTOM;lp.y=0;
+  card.setTag(Boolean.valueOf(top));
   try{
    boolean motion=Prefs.p(this).getBoolean("motion",true)&&android.animation.ValueAnimator.areAnimatorsEnabled();
    if(motion){card.setTranslationY(top?-lp.height:lp.height);card.setAlpha(1);}
@@ -99,7 +107,7 @@ public class Monitor extends Service {
  private void dismiss(){if(timeout!=null){handler.removeCallbacks(timeout);timeout=null;}View card=overlay;if(card==null){next();return;}if(exiting)return;exiting=true;card.setEnabled(false);
   card.animate().withEndAction(null).cancel();
   if(!destroyed&&Prefs.p(this).getBoolean("motion",true)&&android.animation.ValueAnimator.areAnimatorsEnabled()){
-   card.animate().translationY("Top".equals(Prefs.p(this).getString("position","Bottom"))?-card.getHeight():card.getHeight()).setInterpolator(new android.view.animation.PathInterpolator(.4f,0f,.2f,1f)).setDuration(450).withEndAction(()->remove(card)).start();
+   card.animate().translationY(Boolean.TRUE.equals(card.getTag())?-card.getHeight():card.getHeight()).setInterpolator(new android.view.animation.PathInterpolator(.4f,0f,.2f,1f)).setDuration(450).withEndAction(()->remove(card)).start();
   }else remove(card);
  }
  private void remove(View card){if(overlay!=card)return;try{getSystemService(WindowManager.class).removeViewImmediate(card);}catch(RuntimeException ignored){}overlay=null;visibleEvent=null;exiting=false;next();}

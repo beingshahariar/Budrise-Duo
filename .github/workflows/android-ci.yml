@@ -80,22 +80,22 @@ jobs:
           unzip -t "$apk"
           unzip -l "$apk" | grep 'assets/earbuds.png'
           unzip -l "$apk" | grep 'assets/watch.png'
-          cp "$apk" PairAura-v1.0.2.apk
-          sha256sum PairAura-v1.0.2.apk > PairAura-v1.0.2.apk.sha256
+          cp "$apk" PairAura-v1.0.3.apk
+          sha256sum PairAura-v1.0.3.apk > PairAura-v1.0.3.apk.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: PairAura-v1.0.2
+          name: PairAura-v1.0.3
           path: |
-            PairAura-v1.0.2.apk
-            PairAura-v1.0.2.apk.sha256
+            PairAura-v1.0.3.apk
+            PairAura-v1.0.3.apk.sha256
       - name: Publish corrected phone-test prerelease
         if: github.ref == 'refs/heads/pairaura'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v1.0.2 >/dev/null 2>&1; then
-            echo 'v1.0.2 already exists; refusing to overwrite.'
+          if gh release view v1.0.3 >/dev/null 2>&1; then
+            echo 'v1.0.3 already exists; refusing to overwrite.'
             exit 0
           fi
-          gh release create v1.0.2 PairAura-v1.0.2.apk PairAura-v1.0.2.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "PairAura v1.0.2 — Phone test" --notes "Android 16+ phone-test build. Earbuds-only battery readings (Bluetooth events and supported BLE Battery Service fallback), whole-sheet swipe dismissal, watch connection status only, categorized settings, custom artwork and strict selected-device filtering. Physical Bluetooth and overlay behavior still requires phone testing. $SIGNING_NOTE"
+          gh release create v1.0.3 PairAura-v1.0.3.apk PairAura-v1.0.3.apk.sha256 --target "$GITHUB_SHA" --prerelease --title "PairAura v1.0.3 — Phone test" --notes "Android 16+ phone-test build. Bottom-edge overlay insets, 30/35/50/60/75% heights, whole-sheet swipe, watch Dismiss in both states, earbuds battery on connect and Dismiss on disconnect, red disconnect styling. Battery requires compatible hardware. Physical Bluetooth and overlay behavior still requires phone testing. $SIGNING_NOTE"
