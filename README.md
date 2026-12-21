@@ -11,7 +11,7 @@ Native Android connection popups for your selected earbuds and smartwatch.
 [![Android 16+](https://img.shields.io/badge/Android-16%2B-3DDC84)](https://github.com/beingshahariar/Budrise-Duo/releases/latest)
 [![Android CI](https://github.com/beingshahariar/Budrise-Duo/actions/workflows/android-ci.yml/badge.svg?branch=pairaura)](https://github.com/beingshahariar/Budrise-Duo/actions/workflows/android-ci.yml)
 
-**[Download latest APK](https://github.com/beingshahariar/Budrise-Duo/releases/latest)** · [v1.0.6 direct APK](https://github.com/beingshahariar/Budrise-Duo/releases/download/v1.0.6/PairAura-v1.0.6.apk) · [All releases](https://github.com/beingshahariar/Budrise-Duo/releases)
+**[Download latest APK](https://github.com/beingshahariar/Budrise-Duo/releases/latest)** · [v1.0.6 direct APK](https://github.com/beingshahariar/Budrise-Duo/releases/download/v1.0.6/PairAura-v1.0.6.apk) · [v1.0.8 battery preview](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.8) · [All releases](https://github.com/beingshahariar/Budrise-Duo/releases)
 </div>
 
 ## Features
@@ -31,9 +31,9 @@ Native Android connection popups for your selected earbuds and smartwatch.
 
 These are phone-test builds, not Play Store distributions. Current v1.0.6 is debug-signed; updates may require reinstall if signing identities differ. Uninstalling removes local settings. Use the checksum asset for integrity verification.
 
-## v1.0.7 battery diagnostics (phone-test preview)
+## v1.0.8 battery diagnostics (phone-test preview)
 
-Side-specific values require explicit hardware identification; GATT values are read during connection, not continuously streamed. If unavailable, open a selected earbuds device card and record a recent reading only after isolating the chosen bud. Solo checks are last-known values, not simultaneous readings. Unknown values remain unknown; the device-wide battery is separate. Charging case data is out of scope. The [releases page](https://github.com/beingshahariar/Budrise-Duo/releases) lists preview builds; the prior release remains available.
+Side-specific values require explicit hardware identification; GATT values are read during connection, not continuously streamed. ICE PRIME's observed HFP `+IPHONEACCEV` reports one device battery in 10% steps. The app listens for that public Android event and retains the Android system broadcast and GATT fallback. Open a selected earbuds device card, choose Check Left alone or Check Right alone, put both buds away, then remove just the chosen bud. Confirm after the app receives a fresh report on the new connection (within two minutes). Solo checks are last-known values, not simultaneous readings. Unknown values remain unknown; the device-wide battery is separate. Charging case data is out of scope. The [releases page](https://github.com/beingshahariar/Budrise-Duo/releases) lists preview builds; the prior release remains available.
 
 ## v1.0.6 highlights
 

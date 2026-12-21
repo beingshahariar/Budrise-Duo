@@ -12,28 +12,52 @@ public class Monitor extends Service {
  static volatile boolean running=false;
  static final Map<String,Integer> batteries=new HashMap<>();
  static final Map<String,BatteryParts> parts=new HashMap<>();
- static final Map<String,Long> freshReports=new HashMap<>();
+ static final Map<String,Long> freshReports=new HashMap<>(),connectedSince=new HashMap<>();
+ static final Map<String,String> reportSources=new HashMap<>();
  static String partsLabel(Context c,String address,boolean preview){
   if(preview&&address.isEmpty())return BatteryParts.label(-1,-1,-1,null,null);
   BatteryParts b=parts.get(address);boolean connected="Connected".equals(states.get(address));
   return BatteryParts.label(connected?batteries.getOrDefault(address,-1):-1,connected&&b!=null?b.left:-1,connected&&b!=null?b.right:-1,Prefs.soloLabel(c,address,"left"),Prefs.soloLabel(c,address,"right"));
  }
- static boolean captureSolo(Context c,String address,String side){
-  if(!Prefs.registered(c,address,"earbuds")||!"Connected".equals(states.get(address)))return false;
-  Long t=freshReports.get(address);int v=batteries.getOrDefault(address,-1);
-  if(t==null||android.os.SystemClock.elapsedRealtime()-t>120000||!BatteryParts.valid(v))return false;
-  Prefs.saveSolo(c,address,side,v);return true;
+ static int soloReading(Context c,String address,long started){
+  if(!running||!Prefs.registered(c,address,"earbuds")||!"Connected".equals(states.get(address)))return -1;
+  int value=batteries.getOrDefault(address,-1);
+  return BatteryParts.valid(value)&&HfpBattery.freshSolo(started,connectedSince.getOrDefault(address,-1L),freshReports.getOrDefault(address,-1L),SystemClock.elapsedRealtime())?value:-1;
  }
- static void clearReadings(String address){batteries.remove(address);parts.remove(address);freshReports.remove(address);}
+ static boolean captureSolo(Context c,String address,String side,long started){
+  int value=soloReading(c,address,started);
+  if(!BatteryParts.valid(value)||!("left".equals(side)||"right".equals(side)))return false;
+  Prefs.saveSolo(c,address,side,value);return true;
+ }
+ static String diagnostic(String address){
+  BatteryParts b=parts.get(address);String source=reportSources.get(address);
+  String detail=b==null?"Reconnect earbuds with listener active to check battery support":b.diagnostic;
+  return source==null?detail:"Device source: "+source+"; no side identity. "+detail;
+ }
+ static void clearReadings(String address){batteries.remove(address);parts.remove(address);freshReports.remove(address);connectedSince.remove(address);reportSources.remove(address);}
  static final Map<String,String> states=new HashMap<>();
  
  private final Map<String,String> names=new HashMap<>();
  private BatteryProbe probe;
  private final ArrayDeque<Event> queue=new ArrayDeque<>();
  private final Handler handler=new Handler(Looper.getMainLooper());
- private View overlay; private Event visibleEvent; private Runnable timeout; private boolean registered, exiting, destroyed; private final SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&(key.startsWith("kind_")||key.startsWith("popup_")))handler.post(()->{queue.removeIf(e->!eligible(e));if(visibleEvent!=null&&!eligible(visibleEvent))dismiss();});};
+ private View overlay; private Event visibleEvent; private Runnable timeout; private boolean registered, vendorRegistered, exiting, destroyed; private final SharedPreferences.OnSharedPreferenceChangeListener changes=(p,key)->{if(key!=null&&(key.startsWith("kind_")||key.startsWith("popup_")))handler.post(()->{queue.removeIf(e->!eligible(e));if(visibleEvent!=null&&!eligible(visibleEvent))dismiss();});};
  private record Event(String kind,String name,String address,boolean connected,boolean preview,boolean off){}
  private static final String BATTERY="android.bluetooth.device.action.BATTERY_LEVEL_CHANGED";
+ private static final String APPLE_CATEGORY=BluetoothHeadset.VENDOR_SPECIFIC_HEADSET_EVENT_COMPANY_ID_CATEGORY+".76";
+ private final BroadcastReceiver vendorReceiver=new BroadcastReceiver(){
+  @Override public void onReceive(Context c,Intent i){
+   if(!Prefs.allowed(c)||!BluetoothHeadset.ACTION_VENDOR_SPECIFIC_HEADSET_EVENT.equals(i.getAction())||!i.hasCategory(APPLE_CATEGORY))return;
+   try{
+    BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE,BluetoothDevice.class);
+    if(!"earbuds".equals(Prefs.kind(c,d)))return;
+    if(i.getIntExtra(BluetoothHeadset.EXTRA_VENDOR_SPECIFIC_HEADSET_EVENT_CMD_TYPE,-1)!=BluetoothHeadset.AT_CMD_TYPE_SET)return;
+    Object[] args=i.getSerializableExtra(BluetoothHeadset.EXTRA_VENDOR_SPECIFIC_HEADSET_EVENT_ARGS,Object[].class);
+    int value=HfpBattery.decode(i.getStringExtra(BluetoothHeadset.EXTRA_VENDOR_SPECIFIC_HEADSET_EVENT_CMD),args);
+    if(BatteryParts.valid(value))battery(d.getAddress(),value,HfpBattery.SOURCE);
+   }catch(RuntimeException ignored){/* malformed or inaccessible broadcast */}
+  }
+ };
  private final BroadcastReceiver receiver=new BroadcastReceiver(){
   @Override public void onReceive(Context c,Intent i){
    if(!Prefs.allowed(c))return;
@@ -48,20 +72,20 @@ public class Monitor extends Service {
       }
       states.put(address,"Disconnected");
      }
-     batteries.clear();parts.clear();freshReports.clear();if(probe!=null)probe.cancelAll();queue.removeIf(e->!e.preview&&e.connected);if(visibleEvent!=null&&!visibleEvent.preview&&visibleEvent.connected)dismiss();for(Event e:alerts)enqueue(e);
+     batteries.clear();parts.clear();freshReports.clear();connectedSince.clear();reportSources.clear();if(probe!=null)probe.cancelAll();queue.removeIf(e->!e.preview&&e.connected);if(visibleEvent!=null&&!visibleEvent.preview&&visibleEvent.connected)dismiss();for(Event e:alerts)enqueue(e);
     } return;
    }
    BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE,BluetoothDevice.class); String k=Prefs.kind(c,d);
    if(k==null)return;
    String a; String n; try { a=d.getAddress(); n=d.getName(); } catch(SecurityException denied){return;} if(n==null)n=Prefs.title(k);names.put(a,n);
-   if(BATTERY.equals(action)){if("earbuds".equals(k)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);if(b>=0&&b<=100){battery(a,b);}}return;}
+   if(BATTERY.equals(action)){if("earbuds".equals(k)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);if(b>=0&&b<=100){battery(a,b,"Android battery broadcast");}}return;}
    boolean connected=BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
    if(!connected&&!BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action))return;
    int transport=i.getIntExtra("android.bluetooth.device.extra.TRANSPORT",0);
    if("earbuds".equals(k)&&probe!=null&&probe.ownsAuxiliaryTransport(a,transport))return;
    String current=states.get(a); if((connected?"Connected":"Disconnected").equals(current))return;
    
-   states.put(a,connected?"Connected":"Disconnected"); if(!connected){if(probe!=null)probe.cancel(a);clearReadings(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds") )probe.read(d,a);},1200); }
+   states.put(a,connected?"Connected":"Disconnected"); if(!connected){if(probe!=null)probe.cancel(a);clearReadings(a);}else if("earbuds".equals(k)&&probe!=null){clearReadings(a);connectedSince.put(a,SystemClock.elapsedRealtime());handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds") )probe.read(d,a);},1200); }
    if((connected||Prefs.p(c).getBoolean("disconnect",true))&&Prefs.p(c).getBoolean("popup_"+a,true))enqueue(new Event(k,n,a,connected,false,false));
   }
  };
@@ -74,22 +98,27 @@ public class Monitor extends Service {
   Notification n=new Notification.Builder(this,"monitor").setSmallIcon(android.R.drawable.stat_sys_data_bluetooth).setContentTitle("PairAura").setContentText("Bluetooth device listener active").setOngoing(true).setContentIntent(open).build();
   try{startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);}catch(RuntimeException e){stopSelf();return;}
   IntentFilter f=new IntentFilter(); f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);f.addAction(BATTERY);
-  registerReceiver(receiver,f,Context.RECEIVER_EXPORTED);registered=true;Prefs.p(this).registerOnSharedPreferenceChangeListener(changes);running=true;
+  registerReceiver(receiver,f,Context.RECEIVER_EXPORTED);registered=true;
+  IntentFilter vendor=new IntentFilter(BluetoothHeadset.ACTION_VENDOR_SPECIFIC_HEADSET_EVENT);vendor.addCategory(APPLE_CATEGORY);
+  // The Bluetooth system process holds this signature permission; do not accept arbitrary app broadcasts.
+  try{registerReceiver(vendorReceiver,vendor,"android.permission.BLUETOOTH_PRIVILEGED",null,Context.RECEIVER_EXPORTED);vendorRegistered=true;}catch(SecurityException ignored){/* system battery and GATT remain available */}
+  Prefs.p(this).registerOnSharedPreferenceChangeListener(changes);running=true;
  }
  @Override public int onStartCommand(Intent i,int flags,int id){
   if(!running)return START_NOT_STICKY;
   if(i!=null&&"preview".equals(i.getAction())){String k=i.getStringExtra("kind");if(k!=null)enqueue(new Event(k,Prefs.title(k),i.getStringExtra("address")==null?"":i.getStringExtra("address"),i.getBooleanExtra("connected",true),true,false));}
   return Prefs.p(this).getBoolean("enabled",false)?START_STICKY:START_NOT_STICKY;
  }
- private void battery(String address,int value){
-  if(destroyed||value<0||value>100||!Prefs.registered(this,address,"earbuds"))return;
-  if("Disconnected".equals(states.get(address)))return;
-  batteries.put(address,value);freshReports.put(address,android.os.SystemClock.elapsedRealtime());refreshBattery(address);
+ private void battery(String address,int value,String source){
+  if(destroyed||!BatteryParts.valid(value)||!Prefs.registered(this,address,"earbuds")||!"Connected".equals(states.get(address)))return;
+  // A duplicate Android broadcast must not hide the directly observed vendor protocol.
+  if(!"Android battery broadcast".equals(source)||!HfpBattery.SOURCE.equals(reportSources.get(address))||batteries.getOrDefault(address,-1)!=value)reportSources.put(address,source);
+  batteries.put(address,value);freshReports.put(address,SystemClock.elapsedRealtime());refreshBattery(address);
  }
  private void partsFound(String address,BatteryParts value){
   if(destroyed||!Prefs.registered(this,address,"earbuds")||!"Connected".equals(states.get(address)))return;
   parts.put(address,value);
-  if(!batteries.containsKey(address)&&BatteryParts.valid(value.overall))battery(address,value.overall);
+  if(!batteries.containsKey(address)&&BatteryParts.valid(value.overall))battery(address,value.overall,"Standard GATT battery");
   refreshBattery(address);
  }
  private void refreshBattery(String address){
@@ -133,6 +162,6 @@ public class Monitor extends Service {
   }else remove(card);
  }
  private void remove(View card){if(overlay!=card)return;try{getSystemService(WindowManager.class).removeViewImmediate(card);}catch(RuntimeException ignored){}overlay=null;visibleEvent=null;exiting=false;next();}
- @Override public void onDestroy(){destroyed=true;queue.clear();if(probe!=null)probe.cancelAll();handler.removeCallbacksAndMessages(null);if(overlay!=null){overlay.animate().withEndAction(null).cancel();remove(overlay);}Prefs.p(this).unregisterOnSharedPreferenceChangeListener(changes);if(registered)unregisterReceiver(receiver);running=false;states.clear();batteries.clear();parts.clear();freshReports.clear();names.clear();super.onDestroy();}
+ @Override public void onDestroy(){destroyed=true;queue.clear();if(probe!=null)probe.cancelAll();handler.removeCallbacksAndMessages(null);if(overlay!=null){overlay.animate().withEndAction(null).cancel();remove(overlay);}Prefs.p(this).unregisterOnSharedPreferenceChangeListener(changes);if(vendorRegistered)unregisterReceiver(vendorReceiver);if(registered)unregisterReceiver(receiver);running=false;states.clear();batteries.clear();parts.clear();freshReports.clear();connectedSince.clear();reportSources.clear();names.clear();super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }

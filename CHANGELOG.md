@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.8 — HFP battery and guided solo checks
+- Listen to the public Apple-compatible HFP battery event (`+IPHONEACCEV`) observed on ICE PRIME; decode its 10% steps, including repeated reports. The event provides one device-wide value, not an independent side or case reading.
+- Show the source of the last device battery report; keep the Android system broadcast and standard GATT fallback.
+- Guide separate Left/Right solo checks with a two-minute window, a new observed connection, fresh battery report and explicit user confirmation. Never reuse a previous connection's reading.
+- No private bug report contents, addresses or unrelated device data are stored in the repository. Phone-test verification still required.
+
 ## 1.0.7 — battery diagnostics phone-test preview
 - Independent battery readings only when explicitly identified by a readable Battery Level user-description; unlabelled services are never assigned by order.
 - Read multiple standard battery services without cancelling on a device-wide battery broadcast.
