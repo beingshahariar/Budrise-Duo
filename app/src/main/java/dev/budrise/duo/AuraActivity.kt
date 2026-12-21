@@ -79,6 +79,8 @@ class AuraActivity: ComponentActivity() {
   var editing by remember { mutableStateOf<AuraDevice?>(null) }
    var soloSide by remember { mutableStateOf<String?>(null) }
   var soloStarted by remember { mutableStateOf(0L) }
+  var manualSolo by remember { mutableStateOf(false) }
+  var manualValue by remember { mutableStateOf("") }
   var tick by remember { mutableIntStateOf(0) }
   LaunchedEffect(Unit){while(true){delay(1200);tick++}}
   val devices=remember(changes,tick){paired()}
@@ -141,7 +143,7 @@ class AuraActivity: ComponentActivity() {
         Section("About"){
          Setting("GitHub repository","Source code"){open("https://github.com/beingshahariar/Budrise-Duo/tree/pairaura")}
          Setting("Check for updates","GitHub releases"){open("https://github.com/beingshahariar/Budrise-Duo/releases")}
-         Text("App version · 1.0.8",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
+         Text("App version · 1.0.9",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
         }
        }
       }
@@ -158,8 +160,8 @@ class AuraActivity: ComponentActivity() {
        if(current.kind=="earbuds"){
         Text(current.partsLabel,modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodyMedium)
         Text(current.diagnostic,modifier=Modifier.padding(horizontal=12.dp),style=MaterialTheme.typography.bodySmall)
-        Setting("Check Left alone","Start a fresh single-earbud connection"){soloStarted=android.os.SystemClock.elapsedRealtime();soloSide="left"}
-        Setting("Check Right alone","Start a fresh single-earbud connection"){soloStarted=android.os.SystemClock.elapsedRealtime();soloSide="right"}
+        Setting("Check Left alone","Start a fresh single-earbud connection"){soloStarted=android.os.SystemClock.elapsedRealtime();manualSolo=false;manualValue="";soloSide="left"}
+        Setting("Check Right alone","Start a fresh single-earbud connection"){soloStarted=android.os.SystemClock.elapsedRealtime();manualSolo=false;manualValue="";soloSide="right"}
         Setting("Clear solo readings","Forget manually checked values"){Prefs.clearSolo(this@AuraActivity,d.address);refresh++}
        }
        Toggle("Popups enabled","Only for this device",prefs.getBoolean("popup_"+d.address,true)){update("popup_"+d.address,it)}
@@ -173,11 +175,25 @@ class AuraActivity: ComponentActivity() {
     val side=soloSide!!;val address=editing!!.address
     val value=remember(tick,changes,soloStarted,address){Monitor.soloReading(this@AuraActivity,address,soloStarted)}
     val expired=remember(tick,soloStarted){android.os.SystemClock.elapsedRealtime()-soloStarted>120000}
-    AlertDialog(onDismissRequest={soloSide=null},title={Text("Check "+side.replaceFirstChar{it.uppercase()}+" alone")},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    val status=remember(tick,changes,address,soloStarted){Monitor.soloStatus(address,soloStarted)}
+    val entered=manualValue.toIntOrNull()
+    AlertDialog(onDismissRequest={soloSide=null},title={Text("Check "+side.replaceFirstChar{it.uppercase()}+" alone")},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
      Text("1. Put both earbuds in the case and wait for disconnection.\n2. Take out only the "+side+" earbud; keep the other in the case.\n3. Wait for a new battery report, then confirm.")
-     Text(when{!Monitor.running->"Enable the device listener and restart this check.";expired->"Check expired. Cancel and start again.";value>=0->"New device reading: "+value+"%";else->"Waiting for a new connection and battery report…"},fontWeight=FontWeight.SemiBold)
-     Text("This records a user-confirmed last solo reading, not live independent battery data.",style=MaterialTheme.typography.bodySmall)
-    }},confirmButton={TextButton(enabled=value>=0&&!expired,onClick={val ok=Monitor.captureSolo(this@AuraActivity,address,side,soloStarted);Toast.makeText(this@AuraActivity,if(ok)"Solo reading recorded" else "No fresh reading. Reconnect and try again.",Toast.LENGTH_SHORT).show();if(ok){soloSide=null;refresh++}}){Text("Confirm & record")}},dismissButton={TextButton(onClick={soloSide=null}){Text("Cancel")}})
+     Text(when{expired->"Timed out. No fresh report received.";value>=0->"New device reading: "+value+"%";else->status},fontWeight=FontWeight.SemiBold)
+     if(!manualSolo){
+      TextButton(onClick={manualSolo=true}){Text("Enter Android battery manually")}
+      if(expired)TextButton(onClick={soloStarted=android.os.SystemClock.elapsedRealtime()}){Text("Restart check")}
+     }else{
+      Text("If Android shows a battery percentage with only this earbud connected, enter that displayed value yourself. It may be cached by Android.",style=MaterialTheme.typography.bodySmall)
+      TextButton(onClick={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))}){Text("Open Bluetooth settings")}
+      OutlinedTextField(value=manualValue,onValueChange={manualValue=it.filter{ch->ch in '0'..'9'}.take(3)},label={Text("Displayed percentage")},singleLine=true)
+      TextButton(onClick={manualSolo=false;manualValue=""}){Text("Back to automatic check")}
+     }
+     Text("Last solo check only. Not live independent battery data.",style=MaterialTheme.typography.bodySmall)
+    }},confirmButton={TextButton(enabled=if(manualSolo)entered!=null&&entered in 0..100 else value>=0&&!expired,onClick={
+     val ok=if(manualSolo&&entered!=null&&entered in 0..100&&Prefs.registered(this@AuraActivity,address,"earbuds")){Prefs.saveSolo(this@AuraActivity,address,side,entered,true);true}else if(!manualSolo)Monitor.captureSolo(this@AuraActivity,address,side,soloStarted)else false
+     Toast.makeText(this@AuraActivity,if(ok)"Solo reading recorded" else "No fresh reading. Reconnect and try again.",Toast.LENGTH_SHORT).show();if(ok){soloSide=null;refresh++}
+    }){Text(if(manualSolo)"Save manual value" else "Confirm & record")}},dismissButton={TextButton(onClick={soloSide=null}){Text("Cancel")}})
    }
   }
  }

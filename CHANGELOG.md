@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9 — reconnect and repeated battery report recovery
+- Accept the Android-protected HFP event without an unnecessary sender-permission filter; support documented string-array and AOSP integer-array arguments.
+- Observe HFP profile connections in addition to ACL, preserve closely ordered early battery callbacks and invalidate old reports on disconnect. Only reports from the current guided check can be automatically recorded.
+- Distinguish waiting for connection from waiting for battery; offer a retry and an optional manual Android-displayed reading marked manual, never falsely marked live or automatically measured.
+- Physical device testing remains necessary; no new side-specific protocol has been demonstrated.
+
 ## 1.0.8 — HFP battery and guided solo checks
 - Listen to the public Apple-compatible HFP battery event (`+IPHONEACCEV`) observed on ICE PRIME; decode its 10% steps, including repeated reports. The event provides one device-wide value, not an independent side or case reading.
 - Show the source of the last device battery report; keep the Android system broadcast and standard GATT fallback.
