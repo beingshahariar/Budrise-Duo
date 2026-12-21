@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.7 — battery diagnostics phone-test preview
+- Independent battery readings only when explicitly identified by a readable Battery Level user-description; unlabelled services are never assigned by order.
+- Read multiple standard battery services without cancelling on a device-wide battery broadcast.
+- Optional user-confirmed solo checks, timestamped and clearly labelled; they are not simultaneous readings.
+- Battery diagnostic summary, separate side values and device-wide fallback. ICE PRIME protocol remains unverified.
+
 ## [1.0.6](https://github.com/beingshahariar/Budrise-Duo/releases/tag/v1.0.6)
 - Selected #3 Bluetooth-link adaptive vector launcher and matching monochrome glyph.
 - Native 905 × 1028 earbuds popup crop; original 1254 × 1254 source retained. Watch and custom-photo framing unchanged.

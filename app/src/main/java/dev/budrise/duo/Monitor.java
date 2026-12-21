@@ -11,6 +11,20 @@ import java.util.*;
 public class Monitor extends Service {
  static volatile boolean running=false;
  static final Map<String,Integer> batteries=new HashMap<>();
+ static final Map<String,BatteryParts> parts=new HashMap<>();
+ static final Map<String,Long> freshReports=new HashMap<>();
+ static String partsLabel(Context c,String address,boolean preview){
+  if(preview&&address.isEmpty())return BatteryParts.label(-1,-1,-1,null,null);
+  BatteryParts b=parts.get(address);boolean connected="Connected".equals(states.get(address));
+  return BatteryParts.label(connected?batteries.getOrDefault(address,-1):-1,connected&&b!=null?b.left:-1,connected&&b!=null?b.right:-1,Prefs.soloLabel(c,address,"left"),Prefs.soloLabel(c,address,"right"));
+ }
+ static boolean captureSolo(Context c,String address,String side){
+  if(!Prefs.registered(c,address,"earbuds")||!"Connected".equals(states.get(address)))return false;
+  Long t=freshReports.get(address);int v=batteries.getOrDefault(address,-1);
+  if(t==null||android.os.SystemClock.elapsedRealtime()-t>120000||!BatteryParts.valid(v))return false;
+  Prefs.saveSolo(c,address,side,v);return true;
+ }
+ static void clearReadings(String address){batteries.remove(address);parts.remove(address);freshReports.remove(address);}
  static final Map<String,String> states=new HashMap<>();
  
  private final Map<String,String> names=new HashMap<>();
@@ -34,26 +48,26 @@ public class Monitor extends Service {
       }
       states.put(address,"Disconnected");
      }
-     batteries.clear();if(probe!=null)probe.cancelAll();queue.removeIf(e->!e.preview&&e.connected);if(visibleEvent!=null&&!visibleEvent.preview&&visibleEvent.connected)dismiss();for(Event e:alerts)enqueue(e);
+     batteries.clear();parts.clear();freshReports.clear();if(probe!=null)probe.cancelAll();queue.removeIf(e->!e.preview&&e.connected);if(visibleEvent!=null&&!visibleEvent.preview&&visibleEvent.connected)dismiss();for(Event e:alerts)enqueue(e);
     } return;
    }
    BluetoothDevice d=i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE,BluetoothDevice.class); String k=Prefs.kind(c,d);
    if(k==null)return;
    String a; String n; try { a=d.getAddress(); n=d.getName(); } catch(SecurityException denied){return;} if(n==null)n=Prefs.title(k);names.put(a,n);
-   if(BATTERY.equals(action)){if("earbuds".equals(k)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);if(b>=0&&b<=100){battery(a,b);if(probe!=null)probe.cancel(a);}}return;}
+   if(BATTERY.equals(action)){if("earbuds".equals(k)){int b=i.getIntExtra("android.bluetooth.device.extra.BATTERY_LEVEL",-1);if(b>=0&&b<=100){battery(a,b);}}return;}
    boolean connected=BluetoothDevice.ACTION_ACL_CONNECTED.equals(action);
    if(!connected&&!BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(action))return;
    int transport=i.getIntExtra("android.bluetooth.device.extra.TRANSPORT",0);
    if("earbuds".equals(k)&&probe!=null&&probe.ownsAuxiliaryTransport(a,transport))return;
    String current=states.get(a); if((connected?"Connected":"Disconnected").equals(current))return;
    
-   states.put(a,connected?"Connected":"Disconnected"); if(!connected){if(probe!=null)probe.cancel(a);batteries.remove(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds")&&!batteries.containsKey(a))probe.read(d,a);},1200); }
+   states.put(a,connected?"Connected":"Disconnected"); if(!connected){if(probe!=null)probe.cancel(a);clearReadings(a);}else if("earbuds".equals(k)&&probe!=null){handler.postDelayed(()->{if(!destroyed&&"Connected".equals(states.get(a))&&Prefs.registered(Monitor.this,a,"earbuds") )probe.read(d,a);},1200); }
    if((connected||Prefs.p(c).getBoolean("disconnect",true))&&Prefs.p(c).getBoolean("popup_"+a,true))enqueue(new Event(k,n,a,connected,false,false));
   }
  };
  @Override public void onCreate(){
   super.onCreate(); if(!Prefs.allowed(this)){stopSelf();return;}
-  probe=new BatteryProbe(this,handler,this::battery);
+  probe=new BatteryProbe(this,handler,this::partsFound);
   NotificationManager nm=getSystemService(NotificationManager.class);
   nm.createNotificationChannel(new NotificationChannel("monitor","Device listener",NotificationManager.IMPORTANCE_LOW));
   PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,AuraActivity.class),PendingIntent.FLAG_IMMUTABLE);
@@ -70,8 +84,16 @@ public class Monitor extends Service {
  private void battery(String address,int value){
   if(destroyed||value<0||value>100||!Prefs.registered(this,address,"earbuds"))return;
   if("Disconnected".equals(states.get(address)))return;
-  batteries.put(address,value);
-  if(visibleEvent!=null&&visibleEvent.address.equals(address)&&visibleEvent.connected&&"earbuds".equals(visibleEvent.kind)&&overlay!=null){android.widget.TextView b=overlay.findViewWithTag("battery");if(b!=null)b.setText(PopupPolicy.batteryLabel(value));}
+  batteries.put(address,value);freshReports.put(address,android.os.SystemClock.elapsedRealtime());refreshBattery(address);
+ }
+ private void partsFound(String address,BatteryParts value){
+  if(destroyed||!Prefs.registered(this,address,"earbuds")||!"Connected".equals(states.get(address)))return;
+  parts.put(address,value);
+  if(!batteries.containsKey(address)&&BatteryParts.valid(value.overall))battery(address,value.overall);
+  refreshBattery(address);
+ }
+ private void refreshBattery(String address){
+  if(visibleEvent!=null&&visibleEvent.address.equals(address)&&visibleEvent.connected&&"earbuds".equals(visibleEvent.kind)&&overlay!=null){android.widget.TextView b=overlay.findViewWithTag("battery");if(b!=null)b.setText(partsLabel(this,address,visibleEvent.preview));}
  }
  private boolean eligible(Event e){return e.preview||Prefs.allowed(this)&&Prefs.registered(this,e.address,e.kind)&&Prefs.p(this).getBoolean("popup_"+e.address,true)&&(e.off?Prefs.p(this).getBoolean("bluetooth_off",true):e.connected||Prefs.p(this).getBoolean("disconnect",true));}
  private void enqueue(Event e){if(destroyed||!eligible(e)||!Settings.canDrawOverlays(this))return;if(queue.size()>=8)queue.removeFirst();queue.addLast(e);if(overlay==null)next();}
@@ -86,7 +108,7 @@ public class Monitor extends Service {
   boolean top="Top".equals(Prefs.p(this).getString("position","Bottom"));
   int edgeInset=top?bars.top:bars.bottom;
   int height=PopupPolicy.windowHeight(usable,percent,edgeInset);
-  View card=Ui.popup(this,e.kind,e.name,e.address,e.connected,batteries.getOrDefault(e.address,-1),e.preview,e.off,top,edgeInset,usable*percent/100,this::dismiss,()->pauseDismiss(),()->{if(overlay!=null)scheduleDismiss(overlay);});
+  View card=Ui.popup(this,e.kind,e.name,e.address,e.connected,partsLabel(this,e.address,e.preview),e.preview,e.off,top,edgeInset,usable*percent/100,this::dismiss,()->pauseDismiss(),()->{if(overlay!=null)scheduleDismiss(overlay);});
   WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,android.graphics.PixelFormat.TRANSLUCENT);
   // Let the surface extend behind the transparent navigation bar, but inset its interactive content.
   lp.setFitInsetsTypes(WindowInsets.Type.displayCutout()|(top?WindowInsets.Type.navigationBars():WindowInsets.Type.statusBars()));
@@ -111,6 +133,6 @@ public class Monitor extends Service {
   }else remove(card);
  }
  private void remove(View card){if(overlay!=card)return;try{getSystemService(WindowManager.class).removeViewImmediate(card);}catch(RuntimeException ignored){}overlay=null;visibleEvent=null;exiting=false;next();}
- @Override public void onDestroy(){destroyed=true;queue.clear();if(probe!=null)probe.cancelAll();handler.removeCallbacksAndMessages(null);if(overlay!=null){overlay.animate().withEndAction(null).cancel();remove(overlay);}Prefs.p(this).unregisterOnSharedPreferenceChangeListener(changes);if(registered)unregisterReceiver(receiver);running=false;states.clear();batteries.clear();names.clear();super.onDestroy();}
+ @Override public void onDestroy(){destroyed=true;queue.clear();if(probe!=null)probe.cancelAll();handler.removeCallbacksAndMessages(null);if(overlay!=null){overlay.animate().withEndAction(null).cancel();remove(overlay);}Prefs.p(this).unregisterOnSharedPreferenceChangeListener(changes);if(registered)unregisterReceiver(receiver);running=false;states.clear();batteries.clear();parts.clear();freshReports.clear();names.clear();super.onDestroy();}
  @Override public IBinder onBind(Intent i){return null;}
 }

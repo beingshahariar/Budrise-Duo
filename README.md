@@ -31,6 +31,10 @@ Native Android connection popups for your selected earbuds and smartwatch.
 
 These are phone-test builds, not Play Store distributions. Current v1.0.6 is debug-signed; updates may require reinstall if signing identities differ. Uninstalling removes local settings. Use the checksum asset for integrity verification.
 
+## v1.0.7 battery diagnostics (phone-test preview)
+
+Side-specific values require explicit hardware identification; GATT values are read during connection, not continuously streamed. If unavailable, open a selected earbuds device card and record a recent reading only after isolating the chosen bud. Solo checks are last-known values, not simultaneous readings. Unknown values remain unknown; the device-wide battery is separate. Charging case data is out of scope. The [releases page](https://github.com/beingshahariar/Budrise-Duo/releases) lists preview builds; the prior release remains available.
+
 ## v1.0.6 highlights
 
 Selected concept #3 navy/cyan Bluetooth-link vector icon, matching monochrome themed icon, and larger earbuds popup artwork without resampling. Watch framing and v1.0.5 behavior retained.

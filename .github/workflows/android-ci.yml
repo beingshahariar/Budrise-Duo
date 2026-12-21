@@ -114,4 +114,4 @@ jobs:
             echo "$tag already exists; refusing to overwrite."
             exit 0
           fi
-          gh release create "$tag" "$APK_NAME" "$APK_NAME.sha256" --target "$GITHUB_SHA" --latest --title "PairAura $tag" --notes "Android 16+ phone-test build. See [CHANGELOG.md](https://github.com/beingshahariar/Budrise-Duo/blob/$GITHUB_SHA/CHANGELOG.md) for version details. Compilation, unit tests, lint, artwork integrity and APK signature verified by CI. Physical device acceptance remains separate. $SIGNING_NOTE"
+          gh release create "$tag" "$APK_NAME" "$APK_NAME.sha256" --target "$GITHUB_SHA" --prerelease --latest=false --title "PairAura $tag" --notes "Android 16+ phone-test build. See [CHANGELOG.md](https://github.com/beingshahariar/Budrise-Duo/blob/$GITHUB_SHA/CHANGELOG.md) for version details. Compilation, unit tests, lint, artwork integrity and APK signature verified by CI. Physical device acceptance remains separate. $SIGNING_NOTE"

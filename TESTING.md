@@ -1,4 +1,14 @@
-# Testing · v1.0.6
+# Testing · v1.0.7 preview
+
+## New battery acceptance (pending physical testing)
+
+- [ ] Reconnect ICE PRIME with listener active; inspect selected device diagnostic and device-wide battery.
+- [ ] Test independently labelled BLE readings, unlabelled and duplicate descriptors, and no GATT fallback.
+- [ ] With only Left connected, confirm solo check; disconnect, repeat for Right. Reconnect both; last solo checks must remain labelled and must not be presented as live.
+- [ ] Check unknown, update, disconnect, removal, and compact popup; validate watch and custom artwork unchanged.
+- [ ] Confirm reported readings against actual known device reports. ICE PRIME-specific simultaneous data has not been established.
+
+## Previous v1.0.6 verification
 
 ## Verified by GitHub Actions
 

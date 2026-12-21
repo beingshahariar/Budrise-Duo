@@ -13,7 +13,7 @@ final class Ui {
  static GradientDrawable shape(Context c,int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(c,radius));return d;}
  static TextView text(Context c,String s,int sp,boolean bold){TextView t=new TextView(c);t.setText(s);t.setTextSize(sp);t.setTextColor(ink(c));t.setGravity(Gravity.CENTER);if(bold)t.setTypeface(null,Typeface.BOLD);return t;}
  static void gap(LinearLayout l,int n){l.addView(new View(l.getContext()),new LinearLayout.LayoutParams(1,dp(l.getContext(),n)));}
- static View popup(Context c,String k,String n,String address,boolean connected,int battery,boolean preview,boolean off,boolean top,int edgeInset,int contentHeight,Runnable close,Runnable pause,Runnable resume){
+ static View popup(Context c,String k,String n,String address,boolean connected,String battery,boolean preview,boolean off,boolean top,int edgeInset,int contentHeight,Runnable close,Runnable pause,Runnable resume){
   Sheet sheet=new Sheet(c,top,close,pause,resume);sheet.setOrientation(LinearLayout.VERTICAL);sheet.setGravity(Gravity.CENTER_HORIZONTAL);
   boolean compact=contentHeight<dp(c,340);int vertical=dp(c,compact?6:10);
   sheet.setPadding(dp(c,12),vertical+(top?edgeInset:0),dp(c,12),vertical+(top?0:edgeInset));
@@ -24,7 +24,7 @@ final class Ui {
   TextView title=text(c,n+(preview?" preview":""),compact?18:22,false);title.setMaxLines(2);sheet.addView(title);gap(sheet,compact?3:6);
   TextView label=text(c,PopupPolicy.statusLabel(k,connected,off),14,true);label.setTextColor(statusInk);label.setPadding(dp(c,16),dp(c,6),dp(c,16),dp(c,6));if(!"Minimal".equals(Prefs.p(c).getString("popup_style","Expressive")))label.setBackground(shape(c,statusFill,28));sheet.addView(label,new LinearLayout.LayoutParams(-2,-2));gap(sheet,compact?3:5);
   ImageView im=new ImageView(c);im.setScaleType(ImageView.ScaleType.FIT_CENTER);im.setContentDescription(n);Bitmap b=Artwork.popupBitmap(c,k,address);if(b!=null){im.setImageBitmap(b);if(im.getDrawable() instanceof android.graphics.drawable.BitmapDrawable drawable)drawable.setFilterBitmap(true);}else im.setImageResource(android.R.drawable.stat_sys_data_bluetooth);sheet.addView(im,new LinearLayout.LayoutParams(-1,0,1f));gap(sheet,compact?3:5);
-  if(PopupPolicy.showBattery(k,connected)){TextView bt=text(c,PopupPolicy.batteryLabel(battery),14,false);bt.setTag("battery");bt.setPadding(dp(c,15),dp(c,8),dp(c,15),dp(c,8));bt.setBackground(shape(c,dark(c)?0xff324b47:0xffD5E9E2,28));sheet.addView(bt,new LinearLayout.LayoutParams(-2,-2));}
+  if(PopupPolicy.showBattery(k,connected)){TextView bt=text(c,battery,14,false);bt.setTag("battery");bt.setPadding(dp(c,15),dp(c,8),dp(c,15),dp(c,8));bt.setBackground(shape(c,dark(c)?0xff324b47:0xffD5E9E2,28));sheet.addView(bt,new LinearLayout.LayoutParams(-2,-2));}
   else {TextView done=text(c,PopupPolicy.footerLabel(k,connected),15,true);done.setOnClickListener(v->close.run());done.setMinHeight(dp(c,44));done.setPadding(dp(c,24),0,dp(c,24),0);sheet.addView(done,new LinearLayout.LayoutParams(-1,-2));}
   return sheet;
  }

@@ -38,7 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
-data class AuraDevice(val address:String,val name:String,val kind:String?,val state:String,val battery:Int)
+data class AuraDevice(val address:String,val name:String,val kind:String?,val state:String,val battery:Int,val partsLabel:String,val diagnostic:String)
 class AuraActivity: ComponentActivity() {
  private val prefs by lazy { Prefs.p(this) }
  private var refresh by mutableIntStateOf(0)
@@ -56,7 +56,7 @@ class AuraActivity: ComponentActivity() {
  private fun paired():List<AuraDevice>{
   if(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED)return emptyList()
   return try{getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices?.map{d->
-   val address=d.address;AuraDevice(address,d.name?:"Unnamed device",Prefs.kind(this,d),Monitor.states[address]?:"Connection not observed",Monitor.batteries[address]?:-1)
+   val address=d.address;AuraDevice(address,d.name?:"Unnamed device",Prefs.kind(this,d),Monitor.states[address]?:"Connection not observed",Monitor.batteries[address]?:-1,Monitor.partsLabel(this,address,false),Monitor.parts[address]?.diagnostic?:"Reconnect earbuds with listener active to check battery support")
   }?.sortedBy{it.name}?:emptyList()}catch(e:SecurityException){emptyList()}
  }
  private fun listener(enable:Boolean){
@@ -77,6 +77,7 @@ class AuraActivity: ComponentActivity() {
   var tab by remember { mutableIntStateOf(0) }
   var chooser by remember { mutableStateOf(false) }
   var editing by remember { mutableStateOf<AuraDevice?>(null) }
+   var soloSide by remember { mutableStateOf<String?>(null) }
   var tick by remember { mutableIntStateOf(0) }
   LaunchedEffect(Unit){while(true){delay(1200);tick++}}
   val devices=remember(changes,tick){paired()}
@@ -139,7 +140,7 @@ class AuraActivity: ComponentActivity() {
         Section("About"){
          Setting("GitHub repository","Source code"){open("https://github.com/beingshahariar/Budrise-Duo/tree/pairaura")}
          Setting("Check for updates","GitHub releases"){open("https://github.com/beingshahariar/Budrise-Duo/releases")}
-         Text("App version · 1.0.6",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
+         Text("App version · 1.0.7",modifier=Modifier.padding(16.dp),style=MaterialTheme.typography.bodyMedium)
         }
        }
       }
@@ -152,12 +153,24 @@ class AuraActivity: ComponentActivity() {
     AlertDialog(onDismissRequest={editing=null},title={Text(d.name)},text={Column(Modifier.heightIn(max=440.dp).verticalScroll(rememberScrollState())){
      Text("Choose device type",style=MaterialTheme.typography.labelLarge)
      listOf("earbuds" to "Earbuds","watch" to "Smartwatch","other" to "Other").forEach{(key,label)->Row(Modifier.fillMaxWidth().clickable{update(Prefs.key(d.address),key);editing=null},verticalAlignment=Alignment.CenterVertically){RadioButton(selected=current.kind==key,onClick={update(Prefs.key(d.address),key);editing=null});Text(label)}}
-     if(current.kind!=null){Toggle("Popups enabled","Only for this device",prefs.getBoolean("popup_"+d.address,true)){update("popup_"+d.address,it)}
+     if(current.kind!=null){
+       if(current.kind=="earbuds"){
+        Text(current.partsLabel,modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodyMedium)
+        Text(current.diagnostic,modifier=Modifier.padding(horizontal=12.dp),style=MaterialTheme.typography.bodySmall)
+        Setting("Check Left alone","Keep Right in the case; record a recent device reading"){soloSide="left"}
+        Setting("Check Right alone","Keep Left in the case; record a recent device reading"){soloSide="right"}
+        Setting("Clear solo readings","Forget manually checked values"){Prefs.clearSolo(this@AuraActivity,d.address);refresh++}
+       }
+       Toggle("Popups enabled","Only for this device",prefs.getBoolean("popup_"+d.address,true)){update("popup_"+d.address,it)}
       Setting("Change device picture","Choose PNG, JPG or WebP"){imageAddress=d.address;pickImage.launch(arrayOf("image/*"));editing=null}
       Setting("Reset device picture","Restore default artwork"){deleteFile(Artwork.custom(d.address));refresh++;editing=null}
-      Setting("Remove device","Stop monitoring this device"){prefs.edit().remove(Prefs.key(d.address)).remove("popup_"+d.address).apply();Monitor.states.remove(d.address);Monitor.batteries.remove(d.address);refresh++;editing=null}
+      Setting("Remove device","Stop monitoring this device"){prefs.edit().remove(Prefs.key(d.address)).remove("popup_"+d.address).apply();Monitor.states.remove(d.address);Monitor.clearReadings(d.address);Prefs.clearSolo(this@AuraActivity,d.address);refresh++;editing=null}
      }
     }},confirmButton={TextButton(onClick={editing=null}){Text("Done")}})
+   }
+   if(soloSide!=null&&editing!=null){
+    val side=soloSide!!;val address=editing!!.address
+    AlertDialog(onDismissRequest={soloSide=null},title={Text("Record "+side.replaceFirstChar{it.uppercase()}+" alone")},text={Text("Confirm only this earbud is outside the case and connected. Reconnect it with PairAura listening, then wait for Android to report a fresh battery. This saves a last solo check, not a live side reading.")},confirmButton={TextButton(onClick={val ok=Monitor.captureSolo(this@AuraActivity,address,side);Toast.makeText(this@AuraActivity,if(ok)"Solo reading recorded" else "No recent reading. Reconnect and try again.",Toast.LENGTH_SHORT).show();soloSide=null;refresh++}){Text("Confirm & record")}},dismissButton={TextButton(onClick={soloSide=null}){Text("Cancel")}})
    }
   }
  }
@@ -166,7 +179,7 @@ class AuraActivity: ComponentActivity() {
    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
     val bitmap=remember(d.address,d.kind,revision){Artwork.bitmap(this@AuraActivity,d.kind!!,d.address)}
     if(bitmap!=null)Image(bitmap.asImageBitmap(),contentDescription=d.name,modifier=Modifier.size(94.dp),contentScale=ContentScale.Fit)else Icon(Icons.Filled.Notifications,d.name,modifier=Modifier.size(72.dp))
-    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(when(d.state){"Connected"->"● Connected";"Disconnected"->"○ Disconnected";else->d.state},style=MaterialTheme.typography.bodyMedium,color=when(d.state){"Connected"->MaterialTheme.colorScheme.primary;"Disconnected"->MaterialTheme.colorScheme.error;else->MaterialTheme.colorScheme.onSurfaceVariant});if(d.state=="Connected"&&d.kind=="earbuds")Text(if(d.battery in 0..100)"Battery "+d.battery+"%" else "Battery unavailable",style=MaterialTheme.typography.bodySmall)}
+    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)){Text(when(d.kind){"earbuds"->"WIRELESS EARBUDS";"watch"->"SMARTWATCH";else->"BLUETOOTH DEVICE"},style=MaterialTheme.typography.labelSmall);Text(d.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.SemiBold);Text(when(d.state){"Connected"->"● Connected";"Disconnected"->"○ Disconnected";else->d.state},style=MaterialTheme.typography.bodyMedium,color=when(d.state){"Connected"->MaterialTheme.colorScheme.primary;"Disconnected"->MaterialTheme.colorScheme.error;else->MaterialTheme.colorScheme.onSurfaceVariant});if(d.kind=="earbuds")Text(d.partsLabel,style=MaterialTheme.typography.bodySmall)}
     Text("›",style=MaterialTheme.typography.headlineSmall)
    }
   }
